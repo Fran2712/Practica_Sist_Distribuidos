@@ -9,6 +9,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
+#include "servicio.h" 
 
 // Constantes para las operaciones
 #define OP_QUIT 1
@@ -22,7 +23,23 @@
 #define OP_DISCONNECT 9
 #define OP_GET_FILE 10
 
+// Mutex y condición para sincronización
+pthread_mutex_t peticion_mutex;
+pthread_cond_t peticion_copiada;
+int mensaje_copiado = 0;
 
+struct peticion {
+    char operacion[256];
+    char username[256];
+    char filename[256];
+    char description[256];
+    int response;
+};
+
+// Sockets
+int sd; // Socket servidor
+
+// COMUNICACION
 // Función para enviar un mensaje a través de un socket
 int sendMessage(int socket, char *buffer, int len) {
     int r;
@@ -57,6 +74,51 @@ int recvMessage(int socket, char *buffer, int len) {
         return (0); // Mensaje recibido completamente
 }
 
+int recibirInt32(int sc, int32_t *valor) {
+    if (recvMessage(sc, (char *)valor, sizeof(int32_t)) < 0) {
+        //fprintf(stderr, "Error al recibir int32_t\n");
+        return -1;
+    }
+    *valor = ntohl(*valor);  // Si es necesario convertir de red a host
+    return 0;
+}
+
+int enviarInt32(int sc, int *valor) {
+    int32_t respuesta = htonl(*valor); // Convertir de host a red
+    if (sendMessage(sc, (char *) &respuesta, sizeof(int32_t)) < 0) {
+        //fprintf(stderr, "Error al recibir int32_t\n");
+        return -1;
+    }
+    return 0;
+}
+
+int recibirCadena(int socket, int longitud, char* buffer) {
+    if (!buffer) {
+        //fprintf(stderr, "Error al reservar memoria para la cadena\n");
+        return -1;
+    }
+
+    if (recvMessage(socket, buffer, longitud) < 0) {
+        //fprintf(stderr, "Error al recibir el contenido de la cadena\n");
+        return -1;
+    }
+
+    buffer[longitud] = '\0';  // Asegurar terminación nula
+    return 0;
+}
+
+int enviarCadena(int socket, int longitud, char* buffer) {
+    if (!buffer) {
+        //fprintf(stderr, "Error al reservar memoria para la cadena\n");
+        return -1;
+    }
+
+    if (sendMessage(socket, buffer, longitud) < 0) {
+        //fprintf(stderr, "Error al recibir el contenido de la cadena\n");
+        return -1;
+    }
+    return 0;
+}
 int comando_a_codigo(const char *comando) {
     if (strcmp(comando, "QUIT") == 0) return OP_QUIT;
     else if (strcmp(comando, "REGISTER") == 0) return OP_REGISTER;
@@ -71,22 +133,8 @@ int comando_a_codigo(const char *comando) {
     else return -1;  // Código inválido
 }
 
-// Mutex y condición para sincronización
-pthread_mutex_t peticion_mutex;
-pthread_cond_t peticion_copiada;
-int mensaje_copiado = 0;
-
-// Sockets
-int sd; // Socket servidor
-
-// Función para recibir los campos de una petición, uno a uno
-int recibirCampos(struct petRes *peticion, int socket_fd) {
-    
-    return 0; // Éxito
-}
-
 // Función para procesar una petición
-void tratarPeticion(int operacion) {
+void tratarPeticion(int operacion, struct peticion *peticion) {
     switch (operacion) {
         case OP_QUIT:
             
@@ -94,8 +142,8 @@ void tratarPeticion(int operacion) {
             break;
     
         case OP_REGISTER:
+            peticion->response = registerClient(peticion->username);
             
-            // lógica de registro
             break;
     
         case OP_UNREGISTER:
@@ -144,9 +192,14 @@ void tratarPeticion(int operacion) {
     }
 }
 
+
+
+
 // Función ejecutada por cada hilo para tratar una petición
 void *hilo_tratarPeticion(void *arg) {
-    int response;
+    int resp;
+    struct peticion *peticion = malloc(sizeof(struct peticion));
+
     pthread_mutex_lock(&peticion_mutex);
     int* sock  = (int *)arg;
     int sc = *sock;
@@ -154,35 +207,125 @@ void *hilo_tratarPeticion(void *arg) {
     pthread_cond_signal(&peticion_copiada);
     pthread_mutex_unlock(&peticion_mutex);
     
+    // Recibe la longitud del char* que indica la operación
     int32_t len_operacion;
-    if (recvMessage(sc, (char *)&len_operacion, sizeof(int32_t)) < 0) {
-        fprintf(stderr, "Error al recibir el mensaje\n");
-        response = -1; // TODO revisar valor
+    int rtr_func = recibirInt32(sc, &len_operacion);
+    if (rtr_func < 0) {
+        //fprintf(stderr, "Error al recibir la longitud de la operación\n");
+        free(peticion);
+        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
     }
-    len_operacion = ntohl(len_operacion);
-
-    char *operacion[len_operacion];
-    if (recvMessage(sc, operacion, len_operacion) < 0) {
-        fprintf(stderr, "Error al recibir el contenido de value1\n");
-        return -1; // Error
-    }
-    operacion[len_operacion] = '\0'; // Asegurar terminación nula
-    
-    int codigo_operacion = comando_a_codigo(operacion);
+    // Recibe la cadena que indica la operación
+    recibirCadena(sc, len_operacion, peticion->operacion);
+    // Transforma la cadena a un código de operación
+    int codigo_operacion = comando_a_codigo(peticion->operacion);
     if (codigo_operacion == -1) {
-        fprintf(stderr, "Error: comando no válido\n");
-        response = -1; // TODO revisar valor
+        //fprintf(stderr, "Error: comando no válido\n");
+        resp = -1; // TODO revisar valor
     }
-
-    tratarPeticion(codigo_operacion);
-
+    // Recibe los campos necesarios dependiendo de la operacion
+    int32_t len_filename;
+    int32_t len_username;
+    int32_t len_description;
+    switch (codigo_operacion) {
+        case OP_QUIT:
+            break;
+    
+        case OP_CONNECT:
+        case OP_UNREGISTER:
+        case OP_REGISTER:
+            // Recibe el nombre de usuario
+            // Recibe la longitud del char* que indica el username
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+            
+            break;
+    
+        case OP_PUBLISH:
+            // Recibe la longitud del char* que indica el filename
+            rtr_func = recibirInt32(sc, &len_filename);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el filename
+            recibirCadena(sc, len_filename, peticion->filename);
+            // Recibe la longitud del char* que indica la description
+            rtr_func = recibirInt32(sc, &len_description);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica la description
+            recibirCadena(sc, len_description, peticion->description);
+            break;
+    
+        case OP_DELETE:
+            rtr_func = recibirInt32(sc, &len_filename);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el filename
+            recibirCadena(sc, len_filename, peticion->filename);
+            // lógica de borrado
+            break;
+    
+        case OP_LIST_USERS:
+            break;
+    
+        case OP_LIST_CONTENTS:
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+            break;
+    
+        case OP_DISCONNECT:
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+            break;
+    
+        case OP_GET_FILE:
+            // GET_FILE < user_name > < remote_file_name > < local_file_name >
+            // lógica para descargar o visualizar archivo
+            break;
+    
+        default:
+            
+            break;
+    }
+    // Realiza la operacion correspondiente a cada operacion
+    tratarPeticion(codigo_operacion, peticion);
     // ENVIA RESPONSE
-
+    char response = (char) peticion->response;
+    enviarCadena(sc, 1 , &response);
     // Cerrar el socket y liberar memoria
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");
     }
-    pthread_exit((void *)(intptr_t)1);
+    
+    free(peticion);
+    pthread_exit((void *)(intptr_t)resp);
 }
 
 // Función principal

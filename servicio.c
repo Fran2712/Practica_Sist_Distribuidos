@@ -85,5 +85,8 @@ int borrarCarpeta(const char *ruta) {
 
 // IMPLEMENTACIONES DE LAS FUNCIONES DE SERVICIO.h
 
-
+int registerClient(char *username){
+    printf("cliente registrado: %s\n", username);
+    return '0';
+}
 

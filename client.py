@@ -1,4 +1,5 @@
 from enum import Enum
+import socket
 
 import argparse
 
@@ -41,9 +42,26 @@ class client :
     @staticmethod
 
     def  register(user) :
-
         #  Write your code here
-        
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            sock.sendall(len('REGISTER').to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(b'REGISTER')
+            sock.sendall(len(user).to_bytes(4, byteorder='big'))
+            message = user.encode()
+            sock.sendall(message)
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                message += msg.decode()
+                break;
+            print('Recibido= ' + message)
+        finally:
+            sock.close()
 
         return client.RC.ERROR
 
