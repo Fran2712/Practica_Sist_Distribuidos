@@ -45,7 +45,7 @@ class client :
         #  Write your code here
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server_address = (client._server, client._port)
-        print('connecting to {} port {}'.format(*server_address))
+        #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
             sock.sendall(len('REGISTER').to_bytes(4, byteorder='big'))
@@ -57,9 +57,16 @@ class client :
             message = ''
             while True:
                 msg = sock.recv(1)
-                message += msg.decode()
+                response_code = msg[0]
                 break;
-            print('Recibido= ' + message)
+            
+            if response_code == 0:
+                print("c> REGISTER OK")
+            elif response_code == 1:
+                print("c> USERNAME IN USE")
+            else:
+                print("c> FAIL")
+                
         finally:
             sock.close()
 

@@ -14,19 +14,28 @@
 pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; 
 
 
-const char *carpeta_raiz = "./service"; // Nombre del almacen
-const char *carpeta_users = "./service/users"; // Carpeta donde se guardan los usuarios
-const char *carpeta_files = "./service/files"; // Carpeta donde se guardan los archivos
+#define CARPETA_RAIZ "./service" // Nombre del almacen
+#define CARPETA_USERS "./service/users/" // Carpeta donde se guardan los usuarios
+#define CARPETA_FILES "./service/files/"// Carpeta donde se guardan los archivos
+#define USERS_TXT "/address.txt" // Nombre del archivo donde se guardan datos de usuarios ./service/users/user1/address.txt
 
 
 // FUNCIONES DE APOYO
-int existeService() {
-    DIR *dir = opendir(carpeta_raiz);
-
-    if (dir != NULL) {
-        // existe la carpeta
-        closedir(dir);
-        return 1;
+/**
+ * @brief Verifica si existe una carpeta, si no existe la crea
+ * 
+ * @param ruta ruta de la carpeta
+ * @return int 
+ */
+int existeCarpeta(char *carpeta) {
+    DIR *dir = opendir(carpeta);
+    if (dir == NULL) {
+        // NO existe la carpeta
+        if (mkdir(carpeta, 0777) != 0) {
+            // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+            closedir(dir);
+            return -1;
+        }
     }
     closedir(dir);
     return 0;
@@ -86,7 +95,52 @@ int borrarCarpeta(const char *ruta) {
 // IMPLEMENTACIONES DE LAS FUNCIONES DE SERVICIO.h
 
 int registerClient(char *username){
-    printf("cliente registrado: %s\n", username);
-    return '0';
+    pthread_mutex_lock(&mutex); 
+    // Verificar si el almacenamiento esta creado
+    // Tanto la carpeta raiz como la de los usuarios
+    int res_existe;
+    res_existe = existeCarpeta(CARPETA_RAIZ);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return -1;
+    }
+    res_existe = existeCarpeta(CARPETA_USERS);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return -1;
+    }
+    // Aqui está creada ./service y ./service/users
+    // Crear la carpeta del usuario ./service/users/username
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+
+    DIR *dir;
+    dir = opendir(ruta);
+    // Crea el directorio con el nombre de la clave, si falla devuelve -1
+    if (mkdir(ruta,0777) != 0) {
+        // Carpeta ya existe
+        closedir(dir);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 1; // Ya esta registrado previamente
+    }
+    closedir(dir);
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    // Crear el archivo ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "w");
+    if (file_ptr == NULL) {
+        fclose(file_ptr);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 2; // Error al crear el archivo
+    }
+    free(ruta);
+    pthread_mutex_unlock(&mutex);
+    return 0;
 }
 

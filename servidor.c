@@ -29,6 +29,7 @@ pthread_cond_t peticion_copiada;
 int mensaje_copiado = 0;
 
 struct peticion {
+    int operacion_cod;
     char operacion[256];
     char username[256];
     char filename[256];
@@ -133,101 +134,12 @@ int comando_a_codigo(const char *comando) {
     else return -1;  // Código inválido
 }
 
-// Función para procesar una petición
-void tratarPeticion(int operacion, struct peticion *peticion) {
-    switch (operacion) {
-        case OP_QUIT:
-            
-            
-            break;
-    
-        case OP_REGISTER:
-            peticion->response = registerClient(peticion->username);
-            
-            break;
-    
-        case OP_UNREGISTER:
-            
-            // lógica para eliminar usuario
-            break;
-    
-        case OP_CONNECT:
-            
-            // lógica de conexión
-            break;
-    
-        case OP_PUBLISH:
-            
-            // lógica de publicación
-            break;
-    
-        case OP_DELETE:
-            
-            // lógica de borrado
-            break;
-    
-        case OP_LIST_USERS:
-            
-            // lógica para listar usuarios
-            break;
-    
-        case OP_LIST_CONTENTS:
-            
-            // lógica para listar publicaciones
-            break;
-    
-        case OP_DISCONNECT:
-            
-            // lógica para desconexión
-            break;
-    
-        case OP_GET_FILE:
-            
-            // lógica para descargar o visualizar archivo
-            break;
-    
-        default:
-            
-            break;
-    }
-}
-
-
-
-
-// Función ejecutada por cada hilo para tratar una petición
-void *hilo_tratarPeticion(void *arg) {
-    int resp;
-    struct peticion *peticion = malloc(sizeof(struct peticion));
-
-    pthread_mutex_lock(&peticion_mutex);
-    int* sock  = (int *)arg;
-    int sc = *sock;
-    mensaje_copiado = 1;
-    pthread_cond_signal(&peticion_copiada);
-    pthread_mutex_unlock(&peticion_mutex);
-    
-    // Recibe la longitud del char* que indica la operación
-    int32_t len_operacion;
-    int rtr_func = recibirInt32(sc, &len_operacion);
-    if (rtr_func < 0) {
-        //fprintf(stderr, "Error al recibir la longitud de la operación\n");
-        free(peticion);
-        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
-    }
-    // Recibe la cadena que indica la operación
-    recibirCadena(sc, len_operacion, peticion->operacion);
-    // Transforma la cadena a un código de operación
-    int codigo_operacion = comando_a_codigo(peticion->operacion);
-    if (codigo_operacion == -1) {
-        //fprintf(stderr, "Error: comando no válido\n");
-        resp = -1; // TODO revisar valor
-    }
-    // Recibe los campos necesarios dependiendo de la operacion
+int recibirCampos(int sc, struct peticion *peticion) {
     int32_t len_filename;
     int32_t len_username;
     int32_t len_description;
-    switch (codigo_operacion) {
+    int rtr_func;
+    switch (peticion->operacion_cod) {
         case OP_QUIT:
             break;
     
@@ -314,11 +226,113 @@ void *hilo_tratarPeticion(void *arg) {
             
             break;
     }
+    return 0;
+
+}
+
+// Función para procesar una petición
+void tratarPeticion(int operacion, struct peticion *peticion) {
+    switch (operacion) {
+        case OP_QUIT:
+            
+            
+            break;
+    
+        case OP_REGISTER:
+            int as;
+            as = registerClient(peticion->username);
+            peticion->response = as;
+            break;
+    
+        case OP_UNREGISTER:
+            
+            // lógica para eliminar usuario
+            break;
+    
+        case OP_CONNECT:
+            
+            // lógica de conexión
+            break;
+    
+        case OP_PUBLISH:
+            
+            // lógica de publicación
+            break;
+    
+        case OP_DELETE:
+            
+            // lógica de borrado
+            break;
+    
+        case OP_LIST_USERS:
+            
+            // lógica para listar usuarios
+            break;
+    
+        case OP_LIST_CONTENTS:
+            
+            // lógica para listar publicaciones
+            break;
+    
+        case OP_DISCONNECT:
+            
+            // lógica para desconexión
+            break;
+    
+        case OP_GET_FILE:
+            
+            // lógica para descargar o visualizar archivo
+            break;
+    
+        default:
+            
+            break;
+    }
+}
+
+
+
+
+// Función ejecutada por cada hilo para tratar una petición
+void *hilo_tratarPeticion(void *arg) {
+    int resp;
+    struct peticion *peticion = malloc(sizeof(struct peticion));
+
+    pthread_mutex_lock(&peticion_mutex);
+    int* sock  = (int *)arg;
+    int sc = *sock;
+    mensaje_copiado = 1;
+    pthread_cond_signal(&peticion_copiada);
+    pthread_mutex_unlock(&peticion_mutex);
+    
+    // Recibe la longitud del char* que indica la operación
+    int32_t len_operacion;
+    int rtr_func = recibirInt32(sc, &len_operacion);
+    if (rtr_func < 0) {
+        //fprintf(stderr, "Error al recibir la longitud de la operación\n");
+        free(peticion);
+        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+    }
+    // Recibe la cadena que indica la operación
+    recibirCadena(sc, len_operacion, peticion->operacion);
+    // Transforma la cadena a un código de operación
+    peticion->operacion_cod = comando_a_codigo(peticion->operacion);
+    if (peticion->operacion_cod == -1) {
+        //fprintf(stderr, "Error: comando no válido\n");
+        resp = -1; // TODO revisar valor
+    }
+    // Recibe los campos necesarios dependiendo de la operacion
+    rtr_func = recibirCampos(sc, peticion);
+    if (rtr_func < 0) {
+        //fprintf(stderr, "Error al recibir los campos de la operación\n");
+        free(peticion);
+        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+    }
     // Realiza la operacion correspondiente a cada operacion
-    tratarPeticion(codigo_operacion, peticion);
+    tratarPeticion(peticion->operacion_cod, peticion);
     // ENVIA RESPONSE
     char response = (char) peticion->response;
-    enviarCadena(sc, 1 , &response);
+    enviarCadena(sc, 1, &response);
     // Cerrar el socket y liberar memoria
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");
