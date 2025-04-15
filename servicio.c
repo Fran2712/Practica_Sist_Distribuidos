@@ -52,8 +52,9 @@ int borrarCarpeta(const char *ruta) {
     struct dirent *ent; // Puntero para leer los archivos de la carpeta
 
     if (dir == NULL) {
-        perror("Error al abrir la carpeta");
-        return -1;
+        // No existe la carpeta
+        //perror("Error al abrir la carpeta");
+        return 1;
     }
 
     while ((ent = readdir(dir)) != NULL) {
@@ -68,7 +69,7 @@ int borrarCarpeta(const char *ruta) {
 
         struct stat info;
         if (stat(ruta_completa, &info) == -1) { // Obtener información del archivo
-            perror("Error al obtener la información del archivo");
+            //perror("Error al obtener la información del archivo");
             continue;
         }
 
@@ -78,15 +79,16 @@ int borrarCarpeta(const char *ruta) {
         } else {
             // Es un archivo, eliminarlo
             if (remove(ruta_completa) != 0) {
-                perror("Error al eliminar archivo");
+                //perror("Error al eliminar archivo");
+                return 2;
             }
         }
     }
     closedir(dir);
     // Borrar la carpeta vacía
     if (rmdir(ruta) != 0) {
-        perror("Error al eliminar la carpeta");
-        return -1;
+        //perror("Error al eliminar la carpeta");
+        return 2; 
     }
     return 0;
 }
@@ -143,4 +145,20 @@ int registerClient(char *username){
     pthread_mutex_unlock(&mutex);
     return 0;
 }
-
+int unregisterClient(char *username){
+    pthread_mutex_lock(&mutex); 
+    // Crear la carpeta del usuario ./service/users/username
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 2; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    int res_borrar;
+    res_borrar = borrarCarpeta(ruta); 
+    free(ruta);
+    pthread_mutex_unlock(&mutex);
+    return res_borrar;
+}

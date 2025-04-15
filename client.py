@@ -79,8 +79,33 @@ class client :
     @staticmethod
 
     def  unregister(user) :
-
         #  Write your code here
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            sock.sendall(len('UNREGISTER').to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(b'UNREGISTER')
+            sock.sendall(len(user).to_bytes(4, byteorder='big'))
+            message = user.encode()
+            sock.sendall(message)
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                break;
+            
+            if response_code == 0:
+                print("c> UNREGISTER OK")
+            elif response_code == 1:
+                print("c> USER DOES NOT EXIST")
+            else:
+                print("c> UNREGISTER")
+                
+        finally:
+            sock.close()
 
         return client.RC.ERROR
 

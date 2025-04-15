@@ -232,6 +232,7 @@ int recibirCampos(int sc, struct peticion *peticion) {
 
 // Función para procesar una petición
 void tratarPeticion(int operacion, struct peticion *peticion) {
+    int as;
     switch (operacion) {
         case OP_QUIT:
             
@@ -239,14 +240,13 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_REGISTER:
-            int as;
             as = registerClient(peticion->username);
             peticion->response = as;
             break;
     
         case OP_UNREGISTER:
-            
-            // lógica para eliminar usuario
+            as = unregisterClient(peticion->username);
+            peticion->response = as;
             break;
     
         case OP_CONNECT:
@@ -337,7 +337,7 @@ void *hilo_tratarPeticion(void *arg) {
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");
     }
-    
+    printf("s> OPERATION %s FROM %s\n", peticion->operacion, peticion->username);
     free(peticion);
     pthread_exit((void *)(intptr_t)resp);
 }
@@ -388,7 +388,6 @@ int main(int argc, char *argv[]) {
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 
     while (1) {
-        printf("s>");
         // Bucle infinito para recibir peticiones   
         struct sockaddr_in client_addr;
         socklen_t size = sizeof(client_addr);
