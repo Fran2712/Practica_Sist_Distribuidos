@@ -1,5 +1,6 @@
 from enum import Enum
 import socket
+import threading
 
 import argparse
 
@@ -30,6 +31,8 @@ class client :
     _server = None
 
     _port = -1
+    
+    _user_connected = "" # Variable para almacenar el usuario conectado
 
 
 
@@ -112,18 +115,71 @@ class client :
 
 
 
-
-    
+    @staticmethod
+    def worker(sock):
+        try:
+            while True:
+                conn, addr = sock.accept()
+                data = sock.recv(1024)
+                # Process the received data here
+                print(f"Received: {data.decode()}")
+        finally:
+            # Clean up the connection
+            sock.close()
 
     @staticmethod
-
     def  connect(user) :
+        # Crea el socket en un puerto libre
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_socket.bind(('', 0))  # Puerto 0 => el sistema escoge un puerto libre ??
+        server_socket.listen(1)
+        # Recogemos ip y puerto del socket
+        ip, puerto = server_socket.getsockname()
+        print(f"[INFO] Puerto local libre seleccionado: {puerto}")
 
-        #  Write your code here
+        hilo_server = threading.Thread(target=client.worker, args=(server_socket,), daemon=True)
+        hilo_server.start()
+        
+        # Envia los mensajes al servidor
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            # Longitud del mensaje de conexion
+            sock.sendall(len('CONNECT').to_bytes(4, byteorder='big'))
+            # Envia el mensaje de conexion al servidor
+            sock.sendall(b'CONNECT')
+            # Longitud del nombre de usuario
+            sock.sendall(len(user).to_bytes(4, byteorder='big'))
+            # Envia el nombre de usuario al servidor
+            message = user.encode()
+            sock.sendall(message)
+            # Longitud del puerto
+            sock.sendall(client._port.to_bytes(4, byteorder='big'))
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                break;
+            
+            if response_code == 0:
+                print("c> CONNECT OK")
+            elif response_code == 1:
+                print("c> CONNECT FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> USER ALREADY CONNECTED")
+            else:
+                print("c> CONNECT FAIL")
+                
+        finally:
+            sock.close()
 
+        
+    
         return client.RC.ERROR
 
-
+    
 
 
 

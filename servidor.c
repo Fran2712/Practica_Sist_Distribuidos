@@ -34,7 +34,14 @@ struct peticion {
     char username[256];
     char filename[256];
     char description[256];
+    char ip[16];
+    int puerto;
     int response;
+};
+
+struct hilo_args {
+    int sc;
+    struct sockaddr_in client_addr;
 };
 
 // Sockets
@@ -120,6 +127,7 @@ int enviarCadena(int socket, int longitud, char* buffer) {
     }
     return 0;
 }
+
 int comando_a_codigo(const char *comando) {
     if (strcmp(comando, "QUIT") == 0) return OP_QUIT;
     else if (strcmp(comando, "REGISTER") == 0) return OP_REGISTER;
@@ -138,12 +146,27 @@ int recibirCampos(int sc, struct peticion *peticion) {
     int32_t len_filename;
     int32_t len_username;
     int32_t len_description;
+    int32_t port;
     int rtr_func;
     switch (peticion->operacion_cod) {
         case OP_QUIT:
             break;
     
         case OP_CONNECT:
+            // Recibe el nombre de usuario
+            // Recibe la longitud del char* que indica el username
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+            // Recibe el puerto donde el cliente escucha
+            recibirInt32(sc,  &port);
+            peticion->puerto = (int) port;
+            break;
         case OP_UNREGISTER:
         case OP_REGISTER:
             // Recibe el nombre de usuario
@@ -250,7 +273,8 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_CONNECT:
-            
+            as = connectClient(peticion->username, peticion->puerto, peticion->ip);
+            peticion->response = as;
             // lógica de conexión
             break;
     
@@ -299,12 +323,16 @@ void *hilo_tratarPeticion(void *arg) {
     struct peticion *peticion = malloc(sizeof(struct peticion));
 
     pthread_mutex_lock(&peticion_mutex);
-    int* sock  = (int *)arg;
-    int sc = *sock;
+    struct hilo_args *args = (struct hilo_args *)arg;
+    int sc = args->sc;
     mensaje_copiado = 1;
+    char *ip = inet_ntoa(args->client_addr.sin_addr);
     pthread_cond_signal(&peticion_copiada);
     pthread_mutex_unlock(&peticion_mutex);
-    
+
+    strncpy(peticion->ip, ip, sizeof(peticion->ip) - 1);
+    peticion->ip[sizeof(peticion->ip) - 1] = '\0';  // Asegura terminación nula
+
     // Recibe la longitud del char* que indica la operación
     int32_t len_operacion;
     int rtr_func = recibirInt32(sc, &len_operacion);
@@ -391,6 +419,7 @@ int main(int argc, char *argv[]) {
         // Bucle infinito para recibir peticiones   
         struct sockaddr_in client_addr;
         socklen_t size = sizeof(client_addr);
+        
 
         // Aceptar conexión entrante
         int sc = accept(sd, (struct sockaddr *)&client_addr, (socklen_t *)&size);
@@ -399,8 +428,12 @@ int main(int argc, char *argv[]) {
             return -1;
         }
 
+        struct hilo_args args;
+        args.client_addr = client_addr;
+        args.sc = sc;
+
         // Crear un hilo para tratar la petición
-        if (pthread_create(&thid, &attr, hilo_tratarPeticion, &sc) == 0) {
+        if (pthread_create(&thid, &attr, hilo_tratarPeticion, &args) == 0) {
             pthread_mutex_lock(&peticion_mutex);
             while (mensaje_copiado == 0) {
                 pthread_cond_wait(&peticion_copiada, &peticion_mutex);

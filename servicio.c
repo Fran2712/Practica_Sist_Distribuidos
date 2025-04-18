@@ -162,3 +162,30 @@ int unregisterClient(char *username){
     pthread_mutex_unlock(&mutex);
     return res_borrar;
 }
+
+int connectClient(char *username, int puerto, char *ip){
+    pthread_mutex_lock(&mutex); 
+    // Crear la carpeta del usuario ./service/users/username
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 2; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "w");
+    if (file_ptr == NULL) {
+        fclose(file_ptr);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 2; // Error al crear el archivo
+    }
+    fprintf(file_ptr, "%s:%d\n", ip, puerto);
+    fclose(file_ptr);
+    free(ruta);
+    pthread_mutex_unlock(&mutex);
+    return 0;
+}
