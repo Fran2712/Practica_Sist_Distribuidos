@@ -33,6 +33,9 @@ class client :
     _port = -1
     
     _user_connected = "" # Variable para almacenar el usuario conectado
+    
+    _server_thread = None # Variable para almacenar el hilo creado en connect
+    _server_socket = None # Variable para almacenar el socket creado en connect
 
 
 
@@ -130,15 +133,14 @@ class client :
     @staticmethod
     def  connect(user) :
         # Crea el socket en un puerto libre
-        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server_socket.bind(('', 0))  # Puerto 0 => el sistema escoge un puerto libre ??
-        server_socket.listen(1)
+        client._server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        client._server_socket.bind(('', 0))  # Puerto 0 => el sistema escoge un puerto libre ??
+        
         # Recogemos ip y puerto del socket
-        ip, puerto = server_socket.getsockname()
-        print(f"[INFO] Puerto local libre seleccionado: {puerto}")
-
-        hilo_server = threading.Thread(target=client.worker, args=(server_socket,), daemon=True)
-        hilo_server.start()
+        ip, puerto = client._server_socket.getsockname()
+        
+        client._server_thread = threading.Thread(target=client.worker, args=(client._server_socket,), daemon=True)
+        
         
         # Envia los mensajes al servidor
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -156,7 +158,7 @@ class client :
             message = user.encode()
             sock.sendall(message)
             # Longitud del puerto
-            sock.sendall(client._port.to_bytes(4, byteorder='big'))
+            sock.sendall(puerto.to_bytes(4, byteorder='big'))
             message = ''
             while True:
                 msg = sock.recv(1)
@@ -165,6 +167,9 @@ class client :
             
             if response_code == 0:
                 print("c> CONNECT OK")
+                print(f"[INFO] Puerto local libre seleccionado: {puerto}. Esperando conexiones...")
+                client._server_socket.listen(1)
+                client._server_thread.start()
             elif response_code == 1:
                 print("c> CONNECT FAIL , USER DOES NOT EXIST")
             elif response_code == 2:
@@ -188,9 +193,45 @@ class client :
     @staticmethod
 
     def  disconnect(user) :
-
         #  Write your code here
-
+        # Cierra el socket y el hilo creado en connect 
+        try:
+            client._server_socket.close()
+            client._server_thread.join()
+        except Exception as e:
+            pass
+        
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            sock.sendall(len('DISCONNECT').to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(b'DISCONNECT')
+            sock.sendall(len(user).to_bytes(4, byteorder='big'))
+            message = user.encode()
+            sock.sendall(message)
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                break;
+            
+            if response_code == 0:
+                print("c> DISCONNECT OK")
+            elif response_code == 1:
+                print("c> DISCONNECT FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> DISCONNECT FAIL , USER NOT CONNECTED")
+            else:
+                print("c> DISCONNECT FAIL")
+                
+        finally:
+            sock.close()
+        
+        
+        
         return client.RC.ERROR
 
 

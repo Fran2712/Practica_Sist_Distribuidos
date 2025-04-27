@@ -299,7 +299,8 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_DISCONNECT:
-            
+            as = disconnectClient(peticion->username);
+            peticion->response = as;
             // lógica para desconexión
             break;
     

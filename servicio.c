@@ -152,7 +152,7 @@ int unregisterClient(char *username){
     char *ruta = malloc(tamano_ruta);
     if (ruta == NULL) {
         pthread_mutex_unlock(&mutex);
-        return 2; // Error al asignar memoria
+        return 3; // Error al asignar memoria
     }
     strcpy(ruta, CARPETA_USERS);// ./service/users/
     strcat(ruta, username); // ./service/users/username
@@ -170,22 +170,73 @@ int connectClient(char *username, int puerto, char *ip){
     char *ruta = malloc(tamano_ruta);
     if (ruta == NULL) {
         pthread_mutex_unlock(&mutex);
-        return 2; // Error al asignar memoria
+        return 3; // Error al asignar memoria
     }
     strcpy(ruta, CARPETA_USERS);// ./service/users/
     strcat(ruta, username); // ./service/users/username
     strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
     FILE* file_ptr;
-    file_ptr = fopen(ruta, "w");
+    file_ptr = fopen(ruta, "r");
     if (file_ptr == NULL) {
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 1; // usuario no existe
+    }
+    fseek(file_ptr, 0, SEEK_END); // mover al final
+    long size = ftell(file_ptr);  // obtener tamaño
+    if (size > 0) {
+        // archino no vacio
         fclose(file_ptr);
         free(ruta);
         pthread_mutex_unlock(&mutex);
-        return 2; // Error al crear el archivo
+        return 2; // Usuario ya conectado
+        
     }
+    fclose(file_ptr);
+    file_ptr = fopen(ruta, "w");
     fprintf(file_ptr, "%s:%d\n", ip, puerto);
     fclose(file_ptr);
     free(ruta);
+    pthread_mutex_unlock(&mutex);
+    return 0;
+}
+
+int disconnectClient(char *username){
+    pthread_mutex_lock(&mutex); 
+    // Crear la carpeta del usuario ./service/users/username
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 3; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 1; // usuario no existe
+    }
+    fseek(file_ptr, 0, SEEK_END); // mover al final
+    long size = ftell(file_ptr);  // obtener tamaño
+    if (size == 0) {
+        // archino vacio
+        fclose(file_ptr);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 2; // Usuario no conectado
+        
+    }
+
+
+    fclose(file_ptr);
+    file_ptr = fopen(ruta, "w");
+    fclose(file_ptr);
+    free(ruta);
+
     pthread_mutex_unlock(&mutex);
     return 0;
 }
