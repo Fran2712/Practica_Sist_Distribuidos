@@ -183,6 +183,14 @@ int recibirCampos(int sc, struct peticion *peticion) {
             break;
     
         case OP_PUBLISH:
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
             // Recibe la longitud del char* que indica el filename
             rtr_func = recibirInt32(sc, &len_filename);
             if (rtr_func < 0) {
@@ -279,7 +287,8 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_PUBLISH:
-            
+            as = publishFile(peticion->username, peticion->filename, peticion->description);
+            peticion->response = as;
             // lógica de publicación
             break;
     

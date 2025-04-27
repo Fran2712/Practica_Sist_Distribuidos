@@ -18,6 +18,7 @@ pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 #define CARPETA_USERS "./service/users/" // Carpeta donde se guardan los usuarios
 #define CARPETA_FILES "./service/files/"// Carpeta donde se guardan los archivos
 #define USERS_TXT "/address.txt" // Nombre del archivo donde se guardan datos de usuarios ./service/users/user1/address.txt
+#define USER_FILES_TXT "/filelist.txt" // Nombre del archivo donde se guardan los archivos de un usuario ./service/files/user1/filelist.txt
 
 
 // FUNCIONES DE APOYO
@@ -231,12 +232,113 @@ int disconnectClient(char *username){
         
     }
 
-
     fclose(file_ptr);
     file_ptr = fopen(ruta, "w");
     fclose(file_ptr);
     free(ruta);
 
+    pthread_mutex_unlock(&mutex);
+    return 0;
+}
+
+int publishFile(char *username, char *filename, char *description){
+    pthread_mutex_lock(&mutex); 
+    int res_existe;
+    res_existe = existeCarpeta(CARPETA_RAIZ);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return 4;
+    }
+    res_existe = existeCarpeta(CARPETA_USERS);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return 4;
+    }
+    // Verificar si el usuario existe y si está conectado
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 4; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 1; // usuario no existe
+    }
+    fseek(file_ptr, 0, SEEK_END); // mover al final
+    long size = ftell(file_ptr);  // obtener tamaño
+    if (size == 0) {
+        // archino vacio
+        fclose(file_ptr);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 2; // Usuario no conectado
+    }
+    fclose(file_ptr);
+    free(ruta);
+    // Crear la carpeta del usuario ./service/files/username/filelist.txt
+    res_existe = existeCarpeta(CARPETA_FILES);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return 4;
+    }
+    tamano_ruta =  strlen(CARPETA_FILES) + strlen(username) + strlen(USER_FILES_TXT) + 1; //  \0
+    ruta = malloc(tamano_ruta);
+
+    strcpy(ruta, CARPETA_FILES);// ./service/files/
+    strcat(ruta, username); // ./service/files//username
+    res_existe = existeCarpeta(ruta);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 4;
+    }
+    strcat(ruta, USER_FILES_TXT); // ./service/files/username/filelist.txt
+    // Ver si existe el archivo y si tiene contenido
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        // archivo no existe 
+        file_ptr = fopen(ruta, "w");
+        if (file_ptr == NULL) {
+            free(ruta);
+            pthread_mutex_unlock(&mutex);
+            return 4; // Error al crear el archivo
+        }
+        fprintf(file_ptr, "%s:%s\n", filename, description);
+        fclose(file_ptr);
+    } else {
+
+        // archivo existe
+        fseek(file_ptr, 0, SEEK_END); // mover al final
+        long size = ftell(file_ptr);  // obtener tamaño
+        if (size == 0) {
+            // archivo vacio
+            fprintf(file_ptr, "%s:%s\n", filename, description);
+            fclose(file_ptr);
+        } else {
+            fclose(file_ptr);
+            file_ptr = fopen(ruta, "a");
+            if (file_ptr == NULL) {
+                free(ruta);
+                pthread_mutex_unlock(&mutex);
+                return 4; // Error al abrir el archivo
+            }
+            fprintf(file_ptr, "%s:%s\n", filename, description);
+            fclose(file_ptr);
+        } 
+    }
+
+    free(ruta);
     pthread_mutex_unlock(&mutex);
     return 0;
 }

@@ -36,6 +36,7 @@ class client :
     
     _server_thread = None # Variable para almacenar el hilo creado en connect
     _server_socket = None # Variable para almacenar el socket creado en connect
+    _stop_event = threading.Event()
 
 
 
@@ -121,11 +122,17 @@ class client :
     @staticmethod
     def worker(sock):
         try:
-            while True:
-                conn, addr = sock.accept()
-                data = sock.recv(1024)
-                # Process the received data here
-                print(f"Received: {data.decode()}")
+            sock.settimeout(1.0)
+            while not client._stop_event.is_set():
+                try:
+                    conn, addr = sock.accept()
+                    data = sock.recv(1024)
+                    # Process the received data here
+                    print(f"Received: {data.decode()}")
+                except socket.timeout:
+                    continue  # No pasa nada, vuelve a chequear el stop_event
+                except Exception as e:
+                    continue  # Maneja la excepcion si es necesario
         finally:
             # Clean up the connection
             sock.close()
@@ -170,6 +177,7 @@ class client :
                 print(f"[INFO] Puerto local libre seleccionado: {puerto}. Esperando conexiones...")
                 client._server_socket.listen(1)
                 client._server_thread.start()
+                client._user_connected = user # Guardamos el usuario conectado
             elif response_code == 1:
                 print("c> CONNECT FAIL , USER DOES NOT EXIST")
             elif response_code == 2:
@@ -195,11 +203,7 @@ class client :
     def  disconnect(user) :
         #  Write your code here
         # Cierra el socket y el hilo creado en connect 
-        try:
-            client._server_socket.close()
-            client._server_thread.join()
-        except Exception as e:
-            pass
+        
         
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server_address = (client._server, client._port)
@@ -220,6 +224,12 @@ class client :
             
             if response_code == 0:
                 print("c> DISCONNECT OK")
+                try:
+                    client._server_socket.close()
+                    client._stop_event.set()
+                    client._server_thread.join()
+                except Exception as e:
+                    pass
             elif response_code == 1:
                 print("c> DISCONNECT FAIL , USER DOES NOT EXIST")
             elif response_code == 2:
@@ -239,9 +249,48 @@ class client :
     @staticmethod
 
     def  publish(fileName,  description) :
-
         #  Write your code here
-
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            sock.sendall(len('PUBLISH').to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(b'PUBLISH')
+            # Longitud del nombre de usuario
+            sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
+            message = client._user_connected.encode()
+            sock.sendall(message)
+            
+            sock.sendall(len(fileName).to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(fileName.encode())
+            
+            sock.sendall(len(description).to_bytes(4, byteorder='big'))
+            # envia el mensaje de registro al servidor
+            sock.sendall(description.encode())
+            
+            
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                break;
+            
+            if response_code == 0:
+                print("c> PUBLISH OK")
+            elif response_code == 1:
+                print("c> PUBLISH FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> PUBLISH FAIL , USER NOT CONNECTED")
+            elif response_code == 3:
+                print("c> PUBLISH FAIL , CONTENT ALREADY PUBLISHED")
+            else:
+                print("c> PUBLISH FAIL")
+                
+        finally:
+            sock.close()
         return client.RC.ERROR
 
 
