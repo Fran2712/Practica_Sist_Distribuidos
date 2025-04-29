@@ -212,6 +212,15 @@ int recibirCampos(int sc, struct peticion *peticion) {
             break;
     
         case OP_DELETE:
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+
             rtr_func = recibirInt32(sc, &len_filename);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
@@ -293,7 +302,8 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_DELETE:
-            
+            as = deleteFile(peticion->username, peticion->filename);
+            peticion->response = as;
             // lógica de borrado
             break;
     

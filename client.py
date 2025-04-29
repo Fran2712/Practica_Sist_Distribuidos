@@ -55,12 +55,13 @@ class client :
         #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
+            # Envia OPERACION
             sock.sendall(len('REGISTER').to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
             sock.sendall(b'REGISTER')
+            # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
-            message = user.encode()
-            sock.sendall(message)
+            sock.sendall(user.encode())
+            
             message = ''
             while True:
                 msg = sock.recv(1)
@@ -92,12 +93,13 @@ class client :
         #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
+            # Envia OPERACION
             sock.sendall(len('UNREGISTER').to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
             sock.sendall(b'UNREGISTER')
+            # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
-            message = user.encode()
-            sock.sendall(message)
+            sock.sendall(user.encode())
+            
             message = ''
             while True:
                 msg = sock.recv(1)
@@ -148,23 +150,19 @@ class client :
         
         client._server_thread = threading.Thread(target=client.worker, args=(client._server_socket,), daemon=True)
         
-        
         # Envia los mensajes al servidor
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server_address = (client._server, client._port)
         #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
-            # Longitud del mensaje de conexion
+            # Envia OPERACION
             sock.sendall(len('CONNECT').to_bytes(4, byteorder='big'))
-            # Envia el mensaje de conexion al servidor
             sock.sendall(b'CONNECT')
-            # Longitud del nombre de usuario
+            # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
-            # Envia el nombre de usuario al servidor
-            message = user.encode()
-            sock.sendall(message)
-            # Longitud del puerto
+            sock.sendall(user.encode())
+            # Envia el puerto local de escucha
             sock.sendall(puerto.to_bytes(4, byteorder='big'))
             message = ''
             while True:
@@ -192,11 +190,6 @@ class client :
     
         return client.RC.ERROR
 
-    
-
-
-
-    
 
     @staticmethod
 
@@ -210,12 +203,13 @@ class client :
         #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
+            # Envia OPERACION
             sock.sendall(len('DISCONNECT').to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
             sock.sendall(b'DISCONNECT')
+            # envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
-            message = user.encode()
-            sock.sendall(message)
+            sock.sendall(user.encode())
+            
             message = ''
             while True:
                 msg = sock.recv(1)
@@ -255,20 +249,20 @@ class client :
         #print('connecting to {} port {}'.format(*server_address))
         sock.connect(server_address)
         try:
+            # Envia OPERACION
             sock.sendall(len('PUBLISH').to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
             sock.sendall(b'PUBLISH')
-            # Longitud del nombre de usuario
+
+            # Envia el nombre de usuario
             sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
-            message = client._user_connected.encode()
-            sock.sendall(message)
-            
+            sock.sendall(client._user_connected.encode())
+            # Envia el nombre del fichero
             sock.sendall(len(fileName).to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
             sock.sendall(fileName.encode())
             
+            # Envia la descripcion
             sock.sendall(len(description).to_bytes(4, byteorder='big'))
-            # envia el mensaje de registro al servidor
+            # description = description.replace(':', '') # Evitar problemas en el servidor
             sock.sendall(description.encode())
             
             
@@ -298,8 +292,41 @@ class client :
     @staticmethod
 
     def  delete(fileName) :
-
         #  Write your code here
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            # Envia OPERACION
+            sock.sendall(len('DELETE').to_bytes(4, byteorder='big'))
+            sock.sendall(b'DELETE')
+            # Envia el nombre de usuario
+            sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
+            sock.sendall(client._user_connected.encode())
+            # Envia el nombre del fichero
+            sock.sendall(len(fileName).to_bytes(4, byteorder='big'))
+            sock.sendall(fileName.encode())
+            
+            message = ''
+            while True:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                break;
+            
+            if response_code == 0:
+                print("c> DELETE OK")
+            elif response_code == 1:
+                print("c> DELETE FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> DELETE FAIL , USER NOT CONNECTED")
+            elif response_code == 3:
+                print("c> DELETE FAIL , CONTENT NOT PUBLISHED")
+            else:
+                print("c> DELETE FAIL")
+                
+        finally:
+            sock.close()
 
         return client.RC.ERROR
 

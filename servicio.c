@@ -94,6 +94,48 @@ int borrarCarpeta(const char *ruta) {
     return 0;
 }
 
+int remove_file_from_list(const char *filename, const char *filelist_path) {
+    FILE *file_ptr = fopen(filelist_path, "r");
+    if (!file_ptr) {
+        perror("Error al abrir el archivo original");
+        return 4;
+    }
+
+    FILE *temp_file = fopen("temp_filelist.txt", "w");
+    if (!temp_file) {
+        perror("Error al abrir el archivo temporal");
+        fclose(file_ptr);
+        return 4;
+    }
+    int response = 4;
+
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), file_ptr)) {
+        // Buscar ':' en la línea
+        char *colon_pos = strchr(buffer, ':');
+        if (colon_pos) {
+            *colon_pos = '\0'; // Terminar la cadena en ':' → obtenemos solo el nombre de archivo
+            if (strcmp(buffer, filename) == 0) {
+                // Coincide → omitir la línea (no escribirla)
+                response = 0;
+            }else{
+                *colon_pos = ':'; // Restaurar línea si no hay coincidencia
+                fputs(buffer, temp_file); // Copiar línea al temporal
+            }
+            
+        }
+        
+    }
+
+    fclose(file_ptr);
+    fclose(temp_file);
+
+    // Reemplazar archivo original con el temporal
+    remove(filelist_path);
+    rename("temp_filelist.txt", filelist_path);
+    return response;
+}
+
 
 // IMPLEMENTACIONES DE LAS FUNCIONES DE SERVICIO.h
 
@@ -317,13 +359,15 @@ int publishFile(char *username, char *filename, char *description){
         fprintf(file_ptr, "%s:%s\n", filename, description);
         fclose(file_ptr);
     } else {
-
         // archivo existe
         fseek(file_ptr, 0, SEEK_END); // mover al final
         long size = ftell(file_ptr);  // obtener tamaño
         if (size == 0) {
             // archivo vacio
+            fclose(file_ptr);
+            file_ptr = fopen(ruta, "w");
             fprintf(file_ptr, "%s:%s\n", filename, description);
+            pthread_mutex_unlock(&mutex);
             fclose(file_ptr);
         } else {
             fclose(file_ptr);
@@ -340,5 +384,58 @@ int publishFile(char *username, char *filename, char *description){
 
     free(ruta);
     pthread_mutex_unlock(&mutex);
-    return 0;
+    return 0; // TODO: REVISAR RETUNRS
+}
+int deleteFile(char *username, char *filename){
+    pthread_mutex_lock(&mutex); 
+
+    int res_existe;
+    // Verificar si el usuario existe y si está conectado
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 4; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 1; // usuario no existe
+    }
+    fseek(file_ptr, 0, SEEK_END); // mover al final
+    long size = ftell(file_ptr);  // obtener tamaño
+    if (size == 0) {
+        // archino vacio
+        fclose(file_ptr);
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 2; // Usuario no conectado
+    }
+    fclose(file_ptr);
+    free(ruta);
+
+    // Verificar la si tiene archivos en filelist.txt
+    tamano_ruta =  strlen(CARPETA_FILES) + strlen(username) + strlen(USER_FILES_TXT) + 1; //  \0
+    ruta = malloc(tamano_ruta);
+
+    strcpy(ruta, CARPETA_FILES);// ./service/files/
+    strcat(ruta, username); // ./service/files//username
+    strcat(ruta, USER_FILES_TXT); // ./service/files/username/filelist.txt
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        // archivo no existe 
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 3; // ??
+    }
+    fclose(file_ptr);
+    res_existe= remove_file_from_list(filename,ruta);
+    
+    pthread_mutex_unlock(&mutex);    
+    return res_existe; // TODO: REVISAR RETUNRS
 }

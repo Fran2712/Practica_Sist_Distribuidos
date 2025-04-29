@@ -39,7 +39,7 @@ int registerClient(char *username);
 int unregisterClient(char *username);
 
 /**
- * @brief Este servicio elimina a un cliente registrado del el sistema.
+ * @brief Este servicio conecta a un cliente registrado del el sistema.
  * 
  * 
  * @param username nombre de usuario.
@@ -54,7 +54,7 @@ int unregisterClient(char *username);
 int connectClient(char *username, int puerto, char *ip);
 
 /**
- * @brief Este servicio elimina a un cliente registrado del el sistema.
+ * @brief Este servicio desconecta a un cliente registrado del el sistema.
  * 
  * 
  * @param username nombre de usuario.
@@ -67,7 +67,7 @@ int connectClient(char *username, int puerto, char *ip);
 int disconnectClient(char *username);
 
 /**
- * @brief Este servicio elimina a un cliente registrado del el sistema.
+ * @brief Este servicio publica un archivo en el sistema.
  * 
  * 
  * @param username nombre de usuario.
@@ -81,5 +81,20 @@ int disconnectClient(char *username);
  * @retval 4 cualquier otro error.
  */
 int publishFile(char *username, char* filename, char* description); 
+
+/**
+ * @brief Este servicio elimina un archivo publicado en el sistema.
+ * 
+ * 
+ * @param username nombre de usuario.
+ * @param filename nombre del archivo (rita absoluta del archivo).
+ * @return int El servicio devuelve un byte que codifica el resultado de la operacion.
+ * @retval 0 borrado con éxito.
+ * @retval 1 si el usuario no existe.
+ * @retval 2 si no está conectado.
+ * @retval 3 fichero no ha sido publicado.
+ * @retval 4 cualquier otro error.
+ */
+int deleteFile(char *username, char* filename); 
 
 #endif
