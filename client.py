@@ -3,6 +3,7 @@ import socket
 import threading
 import struct
 import argparse
+import os
 
 def readString(sock, length):
     buffer = b''
@@ -21,6 +22,16 @@ def readint(sock):
 
     valor = struct.unpack('!i', data)[0]  # '!i' = big-endian int32
     return(valor) 
+
+
+def recv_all(sock, length):
+    data = b''
+    while len(data) < length:
+        more = sock.recv(length - len(data))
+        if not more:
+            raise EOFError("Conexión cerrada antes de recibir todos los datos")
+        data += more
+    return data
 
 
 class client :
@@ -49,12 +60,12 @@ class client :
 
     _port = -1
     
-    _user_connected = "" # Variable para almacenar el usuario conectado
+    _user_connected = "" # Para almacenar el usuario conectado
     
-    _server_thread = None # Variable para almacenar el hilo creado en connect
-    _server_socket = None # Variable para almacenar el socket creado en connect
+    _server_thread = None # Para almacenar el hilo creado en connect
+    _server_socket = None # Para almacenar el socket creado en connect
     _stop_event = threading.Event()
-
+    _user_list = {} # Para almacenar los usuarios conectados
 
 
     # ******************** METHODS *******************
@@ -136,26 +147,6 @@ class client :
         return client.RC.ERROR
 
 
-
-
-    @staticmethod
-    def worker(sock):
-        try:
-            sock.settimeout(1.0)
-            while not client._stop_event.is_set():
-                try:
-                    conn, addr = sock.accept()
-                    data = sock.recv(1024)
-                    # Process the received data here
-                    print(f"Received: {data.decode()}")
-                except socket.timeout:
-                    continue  # No pasa nada, vuelve a chequear el stop_event
-                except Exception as e:
-                    continue  # Maneja la excepcion si es necesario
-        finally:
-            # Clean up the connection
-            sock.close()
-
     @staticmethod
     def  connect(user) :
         # Crea el socket en un puerto libre
@@ -165,7 +156,7 @@ class client :
         # Recogemos ip y puerto del socket
         ip, puerto = client._server_socket.getsockname()
         
-        client._server_thread = threading.Thread(target=client.worker, args=(client._server_socket,), daemon=True)
+        
         
         # Envia los mensajes al servidor
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -189,8 +180,9 @@ class client :
             
             if response_code == 0:
                 print("c> CONNECT OK")
-                print(f"[INFO] Puerto local libre seleccionado: {puerto}. Esperando conexiones...")
+                #print(f"[INFO] Puerto local libre seleccionado: {puerto}. Esperando conexiones...")
                 client._server_socket.listen(1)
+                client._server_thread = threading.Thread(target=client.worker, args=(client._server_socket,), daemon=True)
                 client._server_thread.start()
                 client._user_connected = user # Guardamos el usuario conectado
             elif response_code == 1:
@@ -206,7 +198,6 @@ class client :
         
     
         return client.RC.ERROR
-
 
     @staticmethod
 
@@ -239,6 +230,7 @@ class client :
                     client._server_socket.close()
                     client._stop_event.set()
                     client._server_thread.join()
+                    client._user_connected = "" # Limpiamos el usuario conectado
                 except Exception as e:
                     pass
             elif response_code == 1:
@@ -254,8 +246,6 @@ class client :
         
         
         return client.RC.ERROR
-
-
 
     @staticmethod
 
@@ -304,8 +294,6 @@ class client :
             sock.close()
         return client.RC.ERROR
 
-
-
     @staticmethod
 
     def  delete(fileName) :
@@ -347,8 +335,6 @@ class client :
 
         return client.RC.ERROR
 
-
-
     @staticmethod
 
     def  listusers() :
@@ -374,6 +360,8 @@ class client :
             
             if response_code == 0:
                 print("c> LIST_USERS OK")
+                client._user_list.clear() # Limpiamos la lista de usuarios
+
                 num_users = readint(sock) # Recibimos el numero de usuarios
                 for i in range(num_users):
                     length_username = readint(sock) # Recibimos el tamaño del nombre de usuario
@@ -381,6 +369,7 @@ class client :
                     port = readint(sock) # Recibimos el puerto
                     length_ip = readint(sock) # Recibimos el tamaño de la IP
                     ip = readString(sock,length_ip) # Recibimos la IP
+                    client._user_list[username] = (ip, port) # Guardamos el usuario y su IP y puerto
                     print(f"    {username} {ip} {port}")
                 
             elif response_code == 1:
@@ -394,8 +383,6 @@ class client :
             sock.close()
 
         return client.RC.ERROR
-
-
 
     @staticmethod
 
@@ -447,16 +434,96 @@ class client :
 
         return client.RC.ERROR
 
-
-
     @staticmethod
-
     def  getfile(user,  remote_FileName,  local_FileName) :
-
         #  Write your code here
-
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        ip,port = client._user_list[user] # Obtenemos el puerto y la ip del usuario
+        server_address = (ip, port)
+        sock.connect(server_address)
+        try:
+            # Envia OPERACION
+            sock.sendall(len('GET_FILE').to_bytes(4, byteorder='big'))
+            sock.sendall(b'GET_FILE')
+            # Envia el nombre del fichero que quiere descargar
+            sock.sendall(len(remote_FileName).to_bytes(4, byteorder='big'))
+            sock.sendall(remote_FileName.encode())
+            # Recibe el codigo de respuesta
+            message = ''
+            ctlr = True
+            while ctlr:
+                msg = sock.recv(4)
+                response_code = msg[0]
+                ctlr = False
+            
+            if response_code == 0:
+                print("c> GET_FILE OK")
+                # Guarda el fichero recibiendo las peticiones
+                file_size = readint(sock) # Recibimos el tamaño del fichero
+                with open(local_FileName, 'wb') as f:
+                    bytes_received = 0
+                    while bytes_received < file_size:
+                        chunk = sock.recv(1024)
+                        f.write(chunk)
+                        bytes_received += len(chunk)
+                        
+                        
+            elif response_code == 1:
+                print("c> GET_FILE FAIL , FILE NOT EXIST")
+            else:
+                print("c> GET_FILE FAIL")
+        finally:
+            sock.close()
         return client.RC.ERROR
 
+    @staticmethod
+    def worker(sock):
+        try:
+            sock.settimeout(1.0)
+            while not client._stop_event.is_set():
+                try:
+                    conn, addr = sock.accept()
+                    try:
+                        len_code = readint(conn) # Recibimos el tamaño del codigo de la operacion
+                        operation = readString(conn,len_code) # Recibimos el codigo de la operacion
+                        # Recibimos el nombre del fichero
+                        len_code = readint(conn)
+                        filename = readString(conn,len_code)
+                        if operation == "GET_FILE":
+                            try:
+                                with open(filename, 'rb') as f:
+                                    res = 0
+                                    conn.sendall(res.to_bytes(4, byteorder='big'))
+                                    
+                                    filesize = os.path.getsize(filename)
+                                    conn.sendall(filesize.to_bytes(4, byteorder='big'))
+                                    while True:
+                                        chunk = f.read(1024)
+                                        if not chunk:
+                                            break
+                                        conn.sendall(chunk)
+                                        
+                                        
+                            except FileNotFoundError:
+                                # enviar 1
+                                res = 1
+                                conn.sendall(res.to_bytes(4, byteorder='big'))
+                                
+                    except Exception as e:
+                        res = 2
+                        conn.sendall(res.to_bytes(4, byteorder='big'))
+                        
+                    #data = conn.recv(1024)  # Adjust buffer size as needed
+                    # Process the received data here
+                    #print(f"Received: {data.decode()}")
+                       
+                except socket.timeout:
+                    continue  # No pasa nada, vuelve a chequear el stop_event
+                except Exception as e:
+                    continue
+        finally:
+            # Clean up the connection
+            sock.close()
 
 
     # *
@@ -602,7 +669,10 @@ class client :
                     elif(line[0]=="QUIT") :
 
                         if (len(line) == 1) :
-
+                            if (client._user_connected != ""):
+                                client._stop_event.set()
+                                client.disconnect(client._user_connected)
+                                
                             break
 
                         else :
