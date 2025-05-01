@@ -1,9 +1,26 @@
 from enum import Enum
 import socket
 import threading
-
+import struct
 import argparse
 
+def readString(sock, length):
+    buffer = b''
+    while len(buffer) < length:
+        chunk = sock.recv(length - len(buffer))
+        if not chunk:
+            raise ConnectionError("Conexión cerrada mientras se recibía la cadena.")
+        buffer += chunk
+
+    return buffer.decode('utf-8')  # Ajusta el encoding si es necesario
+
+def readint(sock):
+    data = sock.recv(4)  # Recibir 4 bytes
+    if len(data) < 4:
+        raise ConnectionError("No se recibieron suficientes bytes para un int32")
+
+    valor = struct.unpack('!i', data)[0]  # '!i' = big-endian int32
+    return(valor) 
 
 
 class client :
@@ -335,8 +352,46 @@ class client :
     @staticmethod
 
     def  listusers() :
-
         #  Write your code here
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            # Envia OPERACION
+            sock.sendall(len('LIST_USERS').to_bytes(4, byteorder='big'))
+            sock.sendall(b'LIST_USERS')
+            # Envia el nombre de usuario
+            sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
+            sock.sendall(client._user_connected.encode())
+            
+            message = ''
+            ctlr = True
+            while ctlr:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                ctlr = False
+            
+            if response_code == 0:
+                print("c> LIST_USERS OK")
+                num_users = readint(sock) # Recibimos el numero de usuarios
+                for i in range(num_users):
+                    length_username = readint(sock) # Recibimos el tamaño del nombre de usuario
+                    username = readString(sock,length_username) # Recibimos el nombre de usuario
+                    port = readint(sock) # Recibimos el puerto
+                    length_ip = readint(sock) # Recibimos el tamaño de la IP
+                    ip = readString(sock,length_ip) # Recibimos la IP
+                    print(f"    {username} {ip} {port}")
+                
+            elif response_code == 1:
+                print("c> LIST_USERS FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> LIST_USERS FAIL , USER NOT CONNECTED")
+            else:
+                print("c> LIST_USERS FAIL")
+                
+        finally:
+            sock.close()
 
         return client.RC.ERROR
 
@@ -345,8 +400,50 @@ class client :
     @staticmethod
 
     def  listcontent(user) :
-
         #  Write your code here
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_address = (client._server, client._port)
+        #print('connecting to {} port {}'.format(*server_address))
+        sock.connect(server_address)
+        try:
+            # Envia OPERACION
+            sock.sendall(len('LIST_CONTENT').to_bytes(4, byteorder='big'))
+            sock.sendall(b'LIST_CONTENT')
+            # Envia el nombre de usuario
+            sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
+            sock.sendall(client._user_connected.encode())
+            # Envia el nombre de usuario
+            sock.sendall(len(user).to_bytes(4, byteorder='big'))
+            sock.sendall(user.encode())
+            
+            message = ''
+            ctlr = True
+            while ctlr:
+                msg = sock.recv(1)
+                response_code = msg[0]
+                ctlr = False
+            
+            if response_code == 0:
+                print("c> LIST_CONTENT OK")
+                num_files = readint(sock) # Recibimos el numero de usuarios
+                for i in range(num_files):
+                    length_file = readint(sock) # Recibimos el tamaño del nombre de usuario
+                    filename = readString(sock,length_file) # Recibimos el nombre de usuario
+                    print(f"    {filename}")
+                
+            elif response_code == 1:
+                print("c> LIST_CONTENT FAIL , USER DOES NOT EXIST")
+            elif response_code == 2:
+                print("c> LIST_CONTENT FAIL , USER NOT CONNECTED")
+            elif response_code == 3:
+                print("c> LIST_CONTENT FAIL , REMOTE USER DOES NOT EXIST")
+            else:
+                print("c> LIST_CONTENT FAIL")
+                
+        finally:
+            sock.close()
+
+
 
         return client.RC.ERROR
 

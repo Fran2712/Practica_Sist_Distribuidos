@@ -19,7 +19,7 @@
 #define OP_PUBLISH 5
 #define OP_DELETE 6
 #define OP_LIST_USERS 7
-#define OP_LIST_CONTENTS 8
+#define OP_LIST_CONTENT 8
 #define OP_DISCONNECT 9
 #define OP_GET_FILE 10
 
@@ -32,12 +32,19 @@ struct peticion {
     int operacion_cod;
     char operacion[256];
     char username[256];
+    char username_a_buscar[256];
     char filename[256];
     char description[256];
     char ip[16];
     int puerto;
     int response;
 };
+
+struct client_info *clientes = NULL;
+int num_clientes = 0;
+
+char **filelist = NULL;
+int num_files = 0;
 
 struct hilo_args {
     int sc;
@@ -136,7 +143,7 @@ int comando_a_codigo(const char *comando) {
     else if (strcmp(comando, "PUBLISH") == 0) return OP_PUBLISH;
     else if (strcmp(comando, "DELETE") == 0) return OP_DELETE;
     else if (strcmp(comando, "LIST_USERS") == 0) return OP_LIST_USERS;
-    else if (strcmp(comando, "LIST_CONTENTS") == 0) return OP_LIST_CONTENTS;
+    else if (strcmp(comando, "LIST_CONTENT") == 0) return OP_LIST_CONTENT;
     else if (strcmp(comando, "DISCONNECT") == 0) return OP_DISCONNECT;
     else if (strcmp(comando, "GET_FILE") == 0) return OP_GET_FILE;
     else return -1;  // Código inválido
@@ -233,9 +240,6 @@ int recibirCampos(int sc, struct peticion *peticion) {
             break;
     
         case OP_LIST_USERS:
-            break;
-    
-        case OP_LIST_CONTENTS:
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
@@ -244,6 +248,27 @@ int recibirCampos(int sc, struct peticion *peticion) {
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, peticion->username);
+            break;
+    
+        case OP_LIST_CONTENT:
+            // Recibe el nombre de usuario de quien realiaza la consulta
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username);
+            // Recibe el nombre de usuario a buscar
+            rtr_func = recibirInt32(sc, &len_username);
+            if (rtr_func < 0) {
+                //fprintf(stderr, "Error al recibir la longitud del username\n");
+                free(peticion);
+                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+            }
+            // Recibe la cadena que indica el username
+            recibirCadena(sc, len_username, peticion->username_a_buscar);
             break;
     
         case OP_DISCONNECT:
@@ -308,12 +333,19 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_LIST_USERS:
+            free(clientes);
+            num_clientes = 0;
             
+            as = listUsers(peticion->username, &clientes, &num_clientes);
+            peticion->response = as;
             // lógica para listar usuarios
             break;
     
-        case OP_LIST_CONTENTS:
-            
+        case OP_LIST_CONTENT:
+            free(filelist);
+            num_files = 0;
+            as = listContent(peticion->username, peticion->username_a_buscar, &filelist, &num_files);
+            peticion->response = as;
             // lógica para listar publicaciones
             break;
     
@@ -381,6 +413,35 @@ void *hilo_tratarPeticion(void *arg) {
     // ENVIA RESPONSE
     char response = (char) peticion->response;
     enviarCadena(sc, 1, &response);
+    if (peticion->response == 0) {
+        if (peticion->operacion_cod == OP_LIST_USERS) {
+            // Enviar lista de usuarios
+            enviarInt32(sc, &num_clientes);
+            for (int i = 0; i < num_clientes; i++) {
+                // Enviar la longitud del nombre de usuario y la cadena del usuario
+                int temp = strlen(clientes[i].username);
+                enviarInt32(sc, &temp);
+                enviarCadena(sc, strlen(clientes[i].username), clientes[i].username);
+
+                // Enviar el puerto
+                enviarInt32(sc, &clientes[i].puerto);
+
+                // Enviar la longitud de la IP y la cadena de la IP
+                temp = strlen(clientes[i].ip);
+                enviarInt32(sc, &temp);
+                enviarCadena(sc, strlen(clientes[i].ip), clientes[i].ip);
+            }
+        }else if (peticion->operacion_cod == OP_LIST_CONTENT) {
+            // Enviar lista de archivos
+            enviarInt32(sc, &num_files);
+            for (int i = 0; i < num_files; i++) {
+                // Enviar la longitud del nombre de archivo y la cadena del archivo
+                int temp = strlen(filelist[i]);
+                enviarInt32(sc, &temp);
+                enviarCadena(sc, strlen(filelist[i]), filelist[i]);
+            }
+        }
+    } 
     // Cerrar el socket y liberar memoria
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");

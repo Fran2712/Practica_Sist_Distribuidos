@@ -9,7 +9,6 @@
 #include <stdlib.h>
 
 
-
 // Mutex para proteger el acceso a recursos compartidos
 pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; 
 
@@ -22,6 +21,7 @@ pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 
 
 // FUNCIONES DE APOYO
+
 /**
  * @brief Verifica si existe una carpeta, si no existe la crea
  * 
@@ -94,6 +94,55 @@ int borrarCarpeta(const char *ruta) {
     return 0;
 }
 
+/**
+ * @brief Funcion que verifica si el usuario existe y si está conectado
+ * 
+ * @param username 
+ * @return int 
+ * @retval 0 usuario existe y conectado
+ * @retval 1 usuario no existe
+ * @retval 2 usuario no conectado
+ * @retval 4 error al asignar memoria
+ */
+int userExist(char* username){
+    // Verificar si el usuario existe y si está conectado
+    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    if (ruta == NULL) {
+        return 4; // Error al asignar memoria
+    }
+    strcpy(ruta, CARPETA_USERS);// ./service/users/
+    strcat(ruta, username); // ./service/users/username
+    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    FILE* file_ptr;
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        free(ruta);
+        return 1; // usuario no existe
+    }
+    fseek(file_ptr, 0, SEEK_END); // mover al final
+    long size = ftell(file_ptr);  // obtener tamaño
+    if (size == 0) {
+        // archino vacio
+        fclose(file_ptr);
+        free(ruta);
+        return 2; // Usuario no conectado
+    }
+    fclose(file_ptr);
+    free(ruta);
+    return 0; // usuario existe y conectado
+}
+
+/**
+ * @brief Funcion que elimina un archivo de la lista de archivos
+ * 
+ * @param filename archivo a eliminar
+ * @param filelist_path ruta del archivo donde se encuentra la lista de archivos
+ * @return int 
+ * @retval 0 archivo eliminado
+ * @retval 4 cualquier otro error
+ * 
+ */
 int remove_file_from_list(const char *filename, const char *filelist_path) {
     FILE *file_ptr = fopen(filelist_path, "r");
     if (!file_ptr) {
@@ -298,34 +347,18 @@ int publishFile(char *username, char *filename, char *description){
         pthread_mutex_unlock(&mutex);
         return 4;
     }
-    // Verificar si el usuario existe y si está conectado
-    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
-    char *ruta = malloc(tamano_ruta);
-    if (ruta == NULL) {
-        pthread_mutex_unlock(&mutex);
-        return 4; // Error al asignar memoria
-    }
-    strcpy(ruta, CARPETA_USERS);// ./service/users/
-    strcat(ruta, username); // ./service/users/username
-    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    int tamano_ruta;
+    char* ruta;
     FILE* file_ptr;
-    file_ptr = fopen(ruta, "r");
-    if (file_ptr == NULL) {
-        free(ruta);
+
+    // Verificar si el usuario existe y si está conectado
+    res_existe = userExist(username);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
         pthread_mutex_unlock(&mutex);
-        return 1; // usuario no existe
+        return res_existe; // usuario no existe o no conectado
     }
-    fseek(file_ptr, 0, SEEK_END); // mover al final
-    long size = ftell(file_ptr);  // obtener tamaño
-    if (size == 0) {
-        // archino vacio
-        fclose(file_ptr);
-        free(ruta);
-        pthread_mutex_unlock(&mutex);
-        return 2; // Usuario no conectado
-    }
-    fclose(file_ptr);
-    free(ruta);
+
     // Crear la carpeta del usuario ./service/files/username/filelist.txt
     res_existe = existeCarpeta(CARPETA_FILES);
     if (res_existe != 0) {
@@ -333,6 +366,8 @@ int publishFile(char *username, char *filename, char *description){
         pthread_mutex_unlock(&mutex);
         return 4;
     }
+
+
     tamano_ruta =  strlen(CARPETA_FILES) + strlen(username) + strlen(USER_FILES_TXT) + 1; //  \0
     ruta = malloc(tamano_ruta);
 
@@ -386,39 +421,22 @@ int publishFile(char *username, char *filename, char *description){
     pthread_mutex_unlock(&mutex);
     return 0; // TODO: REVISAR RETUNRS
 }
+
+
+
 int deleteFile(char *username, char *filename){
     pthread_mutex_lock(&mutex); 
 
     int res_existe;
-    // Verificar si el usuario existe y si está conectado
-    int tamano_ruta =  strlen(CARPETA_USERS) + strlen(username) + strlen(USERS_TXT) + 1; //  \0
-    char *ruta = malloc(tamano_ruta);
-    if (ruta == NULL) {
-        pthread_mutex_unlock(&mutex);
-        return 4; // Error al asignar memoria
-    }
-    strcpy(ruta, CARPETA_USERS);// ./service/users/
-    strcat(ruta, username); // ./service/users/username
-    strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
+    int tamano_ruta;
+    char* ruta;
     FILE* file_ptr;
-    file_ptr = fopen(ruta, "r");
-    if (file_ptr == NULL) {
-        free(ruta);
+    res_existe = userExist(username);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
         pthread_mutex_unlock(&mutex);
-        return 1; // usuario no existe
+        return res_existe; // usuario no existe o no conectado
     }
-    fseek(file_ptr, 0, SEEK_END); // mover al final
-    long size = ftell(file_ptr);  // obtener tamaño
-    if (size == 0) {
-        // archino vacio
-        fclose(file_ptr);
-        free(ruta);
-        pthread_mutex_unlock(&mutex);
-        return 2; // Usuario no conectado
-    }
-    fclose(file_ptr);
-    free(ruta);
-
     // Verificar la si tiene archivos en filelist.txt
     tamano_ruta =  strlen(CARPETA_FILES) + strlen(username) + strlen(USER_FILES_TXT) + 1; //  \0
     ruta = malloc(tamano_ruta);
@@ -438,4 +456,165 @@ int deleteFile(char *username, char *filename){
     
     pthread_mutex_unlock(&mutex);    
     return res_existe; // TODO: REVISAR RETUNRS
+}
+
+int listUsers(char* username, struct client_info **clientes, int *num_clientes){
+    pthread_mutex_lock(&mutex); 
+    int res_existe;
+    res_existe = userExist(username);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        switch (res_existe){
+            case 4:
+                return 3;
+                break;
+            
+            default:
+                return res_existe; // usuario no existe o no conectado
+                break;
+        }
+        
+    }
+
+    DIR *dir = opendir(CARPETA_USERS);
+    if (dir == NULL) {
+        pthread_mutex_unlock(&mutex);
+        return 3;
+    }
+
+    struct dirent *ent;
+    *clientes = NULL;
+    *num_clientes = 0;
+
+    while ((ent = readdir(dir)) != NULL) {
+        if (strcmp(ent->d_name, ".") != 0 && strcmp(ent->d_name, "..") != 0) {
+            int tamano_ruta = strlen(CARPETA_USERS) + strlen(ent->d_name) + strlen(USERS_TXT) + 1;
+            char *ruta = malloc(tamano_ruta);
+            if (!ruta) continue;
+
+            strcpy(ruta, CARPETA_USERS);
+            strcat(ruta, ent->d_name);
+            strcat(ruta, USERS_TXT);
+
+            FILE* file_ptr = fopen(ruta, "r");
+            if (!file_ptr) {
+                free(ruta);
+                continue;
+            }
+
+            fseek(file_ptr, 0, SEEK_END);
+            long size = ftell(file_ptr);
+            if (size == 0) {
+                fclose(file_ptr);
+                free(ruta);
+                continue;
+            }
+
+            rewind(file_ptr);
+            char buffer[512];
+            if (fgets(buffer, sizeof(buffer), file_ptr) == NULL) {
+                fclose(file_ptr);
+                free(ruta);
+                continue;
+            }
+
+            fclose(file_ptr);
+            free(ruta);
+
+            struct client_info info;
+            char *token = strtok(buffer, ":");
+            if (token) {
+                strncpy(info.ip, token, sizeof(info.ip) - 1);
+                info.ip[sizeof(info.ip) - 1] = '\0';
+                token = strtok(NULL, ":\n");
+                if (token) {
+                    info.puerto = atoi(token);
+                } else continue;
+            } else continue;
+
+            strncpy(info.username, ent->d_name, sizeof(info.username) - 1);
+            info.username[sizeof(info.username) - 1] = '\0';
+
+            struct client_info *temp = realloc(*clientes, (*num_clientes + 1) * sizeof(struct client_info));
+            if (!temp) continue;  // No aumentar si falla
+            *clientes = temp;
+            (*clientes)[*num_clientes] = info;
+            (*num_clientes)++;
+        }
+    }
+
+    closedir(dir);
+    pthread_mutex_unlock(&mutex);
+    return 0;
+}
+
+int listContent(char *username, char* username_a_buscar, char***filelist, int *num_files){
+    pthread_mutex_lock(&mutex); 
+
+    int res_existe;
+    res_existe = userExist(username);
+    if (res_existe != 0) {
+        // printf("Error al crear el directorio: %s\n", carpeta_raiz);
+        pthread_mutex_unlock(&mutex);
+        return res_existe; // usuario no existe o no conectado  
+    }
+     // Verificar la si tiene archivos en filelist.txt
+    int tamano_ruta =  strlen(CARPETA_FILES) + strlen(username_a_buscar) + strlen(USER_FILES_TXT) + 1; //  \0
+    char *ruta = malloc(tamano_ruta);
+    FILE* file_ptr;
+    strcpy(ruta, CARPETA_FILES);// ./service/files/
+    strcat(ruta, username_a_buscar); // ./service/files//username
+    strcat(ruta, USER_FILES_TXT); // ./service/files/username/filelist.txt
+    file_ptr = fopen(ruta, "r");
+    if (file_ptr == NULL) {
+        // archivo no existe 
+        free(ruta);
+        pthread_mutex_unlock(&mutex);
+        return 3; // ??
+    }
+
+    // Contar el número de líneas en el archivo
+    *num_files = 0;
+    char c;
+    while ((c = fgetc(file_ptr)) != EOF) {
+        if (c == '\n') {
+            *num_files = *num_files + 1;
+        }
+    }
+    rewind(file_ptr); // Vuelve al inicio del archivo
+    
+    *filelist = malloc(*num_files * sizeof(char*));
+    // Obtener la lista de archivos
+    for (int i = 0; i < *num_files; i++) {
+        (*filelist)[i] = NULL; // Por seguridad
+    }
+
+    int i = 0;
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), file_ptr)) {
+        char *colon_pos = strchr(buffer, ':');
+        if (colon_pos) {
+            *colon_pos = '\0';  // Termina la cadena en ':'
+        } else {
+            buffer[strcspn(buffer, "\n")] = '\0';  // Quita salto de línea
+        }
+
+        // Reservar memoria y copiar la línea
+        (*filelist)[i] = malloc(strlen(buffer) + 1);
+        if ((*filelist)[i] == NULL) {
+            fclose(file_ptr);
+            free(ruta);
+            pthread_mutex_unlock(&mutex);
+            return 4;
+        }
+        strcpy((*filelist)[i], buffer);
+        i++;
+    }
+
+
+    fclose(file_ptr);
+    free(ruta);
+    pthread_mutex_unlock(&mutex);
+    return 0; // TODO: REVISAR RETUNRS
 }
