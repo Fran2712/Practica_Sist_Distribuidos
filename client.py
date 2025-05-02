@@ -1,9 +1,11 @@
+# python3 client.py -s 0.0.0.0 -p 8082
 from enum import Enum
 import socket
 import threading
 import struct
 import argparse
 import os
+import requests
 
 def readString(sock, length):
     buffer = b''
@@ -86,9 +88,26 @@ class client :
             # Envia OPERACION
             sock.sendall(len('REGISTER').to_bytes(4, byteorder='big'))
             sock.sendall(b'REGISTER')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
             sock.sendall(user.encode())
+            
+            
             
             message = ''
             while True:
@@ -124,6 +143,21 @@ class client :
             # Envia OPERACION
             sock.sendall(len('UNREGISTER').to_bytes(4, byteorder='big'))
             sock.sendall(b'UNREGISTER')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
             sock.sendall(user.encode())
@@ -167,6 +201,20 @@ class client :
             # Envia OPERACION
             sock.sendall(len('CONNECT').to_bytes(4, byteorder='big'))
             sock.sendall(b'CONNECT')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
             # Envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
             sock.sendall(user.encode())
@@ -214,6 +262,21 @@ class client :
             # Envia OPERACION
             sock.sendall(len('DISCONNECT').to_bytes(4, byteorder='big'))
             sock.sendall(b'DISCONNECT')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # envia el nombre de usuario
             sock.sendall(len(user).to_bytes(4, byteorder='big'))
             sock.sendall(user.encode())
@@ -260,6 +323,20 @@ class client :
             sock.sendall(len('PUBLISH').to_bytes(4, byteorder='big'))
             sock.sendall(b'PUBLISH')
 
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
             sock.sendall(client._user_connected.encode())
@@ -306,6 +383,21 @@ class client :
             # Envia OPERACION
             sock.sendall(len('DELETE').to_bytes(4, byteorder='big'))
             sock.sendall(b'DELETE')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
             sock.sendall(client._user_connected.encode())
@@ -347,6 +439,21 @@ class client :
             # Envia OPERACION
             sock.sendall(len('LIST_USERS').to_bytes(4, byteorder='big'))
             sock.sendall(b'LIST_USERS')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
             sock.sendall(client._user_connected.encode())
@@ -396,6 +503,21 @@ class client :
             # Envia OPERACION
             sock.sendall(len('LIST_CONTENT').to_bytes(4, byteorder='big'))
             sock.sendall(b'LIST_CONTENT')
+            
+            # Request al servicio web para obtner la fecha y hora actual
+            r = requests.post(url="http://127.0.0.1:5000/time",
+                  headers={ 'Content-type': 'application/json' })
+            
+            if r.status_code != 200:
+                print("Error al obtener la fecha y hora actual")
+                sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
+                return client.RC.ERROR
+            
+            datetime = r.json()['current_time'] # Obtenemos la fecha y hora actual
+            sock.sendall(len(datetime).to_bytes(4, byteorder='big'))
+            sock.sendall(datetime.encode())
+            
+            
             # Envia el nombre de usuario
             sock.sendall(len(client._user_connected).to_bytes(4, byteorder='big'))
             sock.sendall(client._user_connected.encode())

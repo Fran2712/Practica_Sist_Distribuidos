@@ -1,3 +1,4 @@
+// ./servidor 8082
 #include <stdio.h>
 #include <stddef.h>
 #include <pthread.h>
@@ -402,6 +403,22 @@ void *hilo_tratarPeticion(void *arg) {
         //fprintf(stderr, "Error: comando no válido\n");
         resp = -1; // TODO revisar valor
     }
+    // Recibe la datetime de la operacion.
+    int32_t len_datetime;
+    rtr_func = recibirInt32(sc, &len_datetime);
+    if (rtr_func < 0) {
+        //fprintf(stderr, "Error al recibir la longitud de la datetime\n");
+        free(peticion);
+        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+    }
+    if (len_datetime == 415) {
+        // ERROR DEL SERVICIO WEB
+        free(peticion);
+        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+    }
+    // Recibe la cadena que indica la datetime
+    char datetime[len_datetime + 1]; // +1 para el terminador nulo
+    recibirCadena(sc, len_datetime, datetime);
     // Recibe los campos necesarios dependiendo de la operacion
     rtr_func = recibirCampos(sc, peticion);
     if (rtr_func < 0) {
@@ -448,7 +465,7 @@ void *hilo_tratarPeticion(void *arg) {
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");
     }
-    printf("s> OPERATION %s FROM %s\n", peticion->operacion, peticion->username);
+    printf("s> OPERATION %s FROM %s %s\n", peticion->operacion, peticion->username, datetime);
     free(peticion);
     pthread_exit((void *)(intptr_t)resp);
 }
