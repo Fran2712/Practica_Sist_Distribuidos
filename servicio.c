@@ -391,6 +391,7 @@ int publishFile(char *username, char *filename, char *description){
             pthread_mutex_unlock(&mutex);
             return 4; // Error al crear el archivo
         }
+        // escribir el puerto y la ip
         fprintf(file_ptr, "%s:%s\n", filename, description);
         fclose(file_ptr);
     } else {
@@ -400,13 +401,13 @@ int publishFile(char *username, char *filename, char *description){
         if (size == 0) {
             // archivo vacio
             fclose(file_ptr);
-            file_ptr = fopen(ruta, "w");
+            file_ptr = fopen(ruta, "w"); // modo escritura, si no existe lo crea
             fprintf(file_ptr, "%s:%s\n", filename, description);
             pthread_mutex_unlock(&mutex);
             fclose(file_ptr);
         } else {
             fclose(file_ptr);
-            file_ptr = fopen(ruta, "a");
+            file_ptr = fopen(ruta, "a"); // modo append, añade al final
             if (file_ptr == NULL) {
                 free(ruta);
                 pthread_mutex_unlock(&mutex);
@@ -476,7 +477,8 @@ int listUsers(char* username, struct client_info **clientes, int *num_clientes){
         }
         
     }
-
+    // Buscar en la carpeta de usuarios
+    // Verificar está asignada una ip y un puerto en el archivo address.txt
     DIR *dir = opendir(CARPETA_USERS);
     if (dir == NULL) {
         pthread_mutex_unlock(&mutex);
@@ -486,60 +488,68 @@ int listUsers(char* username, struct client_info **clientes, int *num_clientes){
     struct dirent *ent;
     *clientes = NULL;
     *num_clientes = 0;
-
+    // Iterar sobre los archivos en la carpeta de usuarios
+    // Ignorar las entradas "." y ".."
     while ((ent = readdir(dir)) != NULL) {
         if (strcmp(ent->d_name, ".") != 0 && strcmp(ent->d_name, "..") != 0) {
             int tamano_ruta = strlen(CARPETA_USERS) + strlen(ent->d_name) + strlen(USERS_TXT) + 1;
             char *ruta = malloc(tamano_ruta);
             if (!ruta) continue;
 
-            strcpy(ruta, CARPETA_USERS);
-            strcat(ruta, ent->d_name);
-            strcat(ruta, USERS_TXT);
-
+            strcpy(ruta, CARPETA_USERS); // ./service/users/
+            strcat(ruta, ent->d_name); // ./service/users/username
+            strcat(ruta, USERS_TXT);   // ./service/users/username/address.txt
+            // Verificar si el archivo existe y tiene contenido
             FILE* file_ptr = fopen(ruta, "r");
             if (!file_ptr) {
-                free(ruta);
+                free(ruta); // Archivo no existe 
                 continue;
             }
-
+            // Comprobar si el archivo tiene contenido
             fseek(file_ptr, 0, SEEK_END);
             long size = ftell(file_ptr);
             if (size == 0) {
-                fclose(file_ptr);
+                fclose(file_ptr); // Archivo vacío -> no está conectado
                 free(ruta);
                 continue;
             }
-
-            rewind(file_ptr);
+            // archivo no esta vacio, esta conectado
+            // Volver al inicio del archivo para leer la IP y el puerto
+            rewind(file_ptr); 
             char buffer[512];
+            // Leer la IP y el puerto y guardarlo en el  buffer
             if (fgets(buffer, sizeof(buffer), file_ptr) == NULL) {
                 fclose(file_ptr);
                 free(ruta);
                 continue;
             }
-
+            // Liberamos la memoria del puntero
             fclose(file_ptr);
             free(ruta);
 
             struct client_info info;
             char *token = strtok(buffer, ":");
+            // Como la dirección IP y el puerto están separados por ':', usamos strtok para separarlos
+            // ip:puerto
             if (token) {
+                // guardamos la ip en el campo de la estructura
                 strncpy(info.ip, token, sizeof(info.ip) - 1);
-                info.ip[sizeof(info.ip) - 1] = '\0';
+                info.ip[sizeof(info.ip) - 1] = '\0'; // Aseguramos que la cadena esté terminada
+                // Obtenemos el puerto
                 token = strtok(NULL, ":\n");
                 if (token) {
-                    info.puerto = atoi(token);
+                    info.puerto = atoi(token); // Convertimos el puerto a entero y lo guardamos en la estructura
                 } else continue;
             } else continue;
-
+            // Guardamos el nombre de usuario (nombre de la carpeta)
             strncpy(info.username, ent->d_name, sizeof(info.username) - 1);
             info.username[sizeof(info.username) - 1] = '\0';
-
+            // Añadir la información del cliente a la lista
+            // Reasignar memoria para la lista de clientes
             struct client_info *temp = realloc(*clientes, (*num_clientes + 1) * sizeof(struct client_info));
             if (!temp) continue;  // No aumentar si falla
             *clientes = temp;
-            (*clientes)[*num_clientes] = info;
+            (*clientes)[*num_clientes] = info; // Guardar la información del cliente en la lista
             (*num_clientes)++;
         }
     }
@@ -589,7 +599,9 @@ int listContent(char *username, char* username_a_buscar, char***filelist, int *n
     for (int i = 0; i < *num_files; i++) {
         (*filelist)[i] = NULL; // Por seguridad
     }
-
+    // Leer el archivo y almacenar los nombres de los archivos en la lista
+    // Los archivos están separados por ':'
+    // nomrbe:descripcion
     int i = 0;
     char buffer[512];
     while (fgets(buffer, sizeof(buffer), file_ptr)) {
@@ -608,7 +620,7 @@ int listContent(char *username, char* username_a_buscar, char***filelist, int *n
             pthread_mutex_unlock(&mutex);
             return 4;
         }
-        strcpy((*filelist)[i], buffer);
+        strcpy((*filelist)[i], buffer); // Copiar el nombre del archivo en la lista
         i++;
     }
 

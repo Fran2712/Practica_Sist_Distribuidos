@@ -88,7 +88,7 @@ int recvMessage(int socket, char *buffer, int len) {
     else
         return (0); // Mensaje recibido completamente
 }
-
+// Función para recibir un entero de 32 bits
 int recibirInt32(int sc, int32_t *valor) {
     if (recvMessage(sc, (char *)valor, sizeof(int32_t)) < 0) {
         //fprintf(stderr, "Error al recibir int32_t\n");
@@ -97,7 +97,7 @@ int recibirInt32(int sc, int32_t *valor) {
     *valor = ntohl(*valor);  // Si es necesario convertir de red a host
     return 0;
 }
-
+// Función para enviar un entero de 32 bits
 int enviarInt32(int sc, int *valor) {
     int32_t respuesta = htonl(*valor); // Convertir de host a red
     if (sendMessage(sc, (char *) &respuesta, sizeof(int32_t)) < 0) {
@@ -106,7 +106,7 @@ int enviarInt32(int sc, int *valor) {
     }
     return 0;
 }
-
+// Función para recibir una cadena de caracteres
 int recibirCadena(int socket, int longitud, char* buffer) {
     if (!buffer) {
         //fprintf(stderr, "Error al reservar memoria para la cadena\n");
@@ -121,7 +121,7 @@ int recibirCadena(int socket, int longitud, char* buffer) {
     buffer[longitud] = '\0';  // Asegurar terminación nula
     return 0;
 }
-
+// Función para enviar una cadena de caracteres
 int enviarCadena(int socket, int longitud, char* buffer) {
     if (!buffer) {
         //fprintf(stderr, "Error al reservar memoria para la cadena\n");
@@ -134,9 +134,9 @@ int enviarCadena(int socket, int longitud, char* buffer) {
     }
     return 0;
 }
-
+// Función para convertir un comando a su código correspondiente
 int comando_a_codigo(const char *comando) {
-    if (strcmp(comando, "QUIT") == 0) return OP_QUIT;
+    if (strcmp(comando, "QUIT") == 0) return OP_QUIT; // No es necesario
     else if (strcmp(comando, "REGISTER") == 0) return OP_REGISTER;
     else if (strcmp(comando, "UNREGISTER") == 0) return OP_UNREGISTER;
     else if (strcmp(comando, "CONNECT") == 0) return OP_CONNECT;
@@ -148,7 +148,8 @@ int comando_a_codigo(const char *comando) {
     else if (strcmp(comando, "GET_FILE") == 0) return OP_GET_FILE;
     else return -1;  // Código inválido
 }
-
+// Función para recibir los campos de la petición
+// Recibe los campos necesarios dependiendo de la operación
 int recibirCampos(int sc, struct peticion *peticion) {
     int32_t len_filename;
     int32_t len_username;
@@ -413,6 +414,7 @@ void *hilo_tratarPeticion(void *arg) {
     // ENVIA RESPONSE
     char response = (char) peticion->response;
     enviarCadena(sc, 1, &response);
+    // Enviar los campos necesarios dependiendo de la operacion
     if (peticion->response == 0) {
         if (peticion->operacion_cod == OP_LIST_USERS) {
             // Enviar lista de usuarios
