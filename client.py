@@ -94,7 +94,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -113,7 +113,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> REGISTER OK")
@@ -149,7 +149,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -166,7 +166,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> UNREGISTER OK")
@@ -207,7 +207,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -224,7 +224,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> CONNECT OK")
@@ -268,7 +268,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -285,7 +285,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> DISCONNECT OK")
@@ -328,7 +328,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -354,7 +354,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> PUBLISH OK")
@@ -389,7 +389,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -409,7 +409,7 @@ class client :
             while True:
                 msg = sock.recv(1)
                 response_code = msg[0]
-                break;
+                break
             
             if response_code == 0:
                 print("c> DELETE OK")
@@ -445,7 +445,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             
@@ -509,7 +509,7 @@ class client :
                   headers={ 'Content-type': 'application/json' })
             
             if r.status_code != 200:
-                print("Error al obtener la fecha y hora actual")
+                #print("Error al obtener la fecha y hora actual")
                 sock.sendall(r.status_code.to_bytes(4, byteorder='big'))
                 return client.RC.ERROR
             

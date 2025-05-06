@@ -1,6 +1,6 @@
 # python3 web_service.py
 # pip install flask
-from flask import Flask, request
+from flask import Flask
 from datetime import datetime
 
 app = Flask(__name__)

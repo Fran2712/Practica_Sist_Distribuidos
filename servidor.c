@@ -481,7 +481,7 @@ int main(int argc, char *argv[]) {
     // Crear el socket del servidor
     struct sockaddr_in server_addr;
     if ((sd = socket(AF_INET, SOCK_STREAM, 0)) == -1) {
-        printf("Error en la creación del socket");
+        //printf("Error en la creación del socket");
         return (-1);
     }
 
@@ -494,14 +494,14 @@ int main(int argc, char *argv[]) {
     // Asignar la dirección del servidor
     int ret = bind(sd, (struct sockaddr *)&server_addr, sizeof(server_addr));
     if (ret == -1) {
-        printf("Error en la asignación de la dirección del servidor");
+        //printf("Error en la asignación de la dirección del servidor");
         return (-1);
     }
 
     // Escuchar conexiones entrantes
     ret = listen(sd, SOMAXCONN);
     if (ret == -1) {
-        printf("Error en listen\n");
+        //printf("Error en listen\n");
         return -1;
     }
 
@@ -524,7 +524,7 @@ int main(int argc, char *argv[]) {
         // Aceptar conexión entrante
         int sc = accept(sd, (struct sockaddr *)&client_addr, (socklen_t *)&size);
         if (sc == -1) {
-            printf("Error en accept\n");
+            //printf("Error en accept\n");
             return -1;
         }
 
