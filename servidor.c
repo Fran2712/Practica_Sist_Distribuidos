@@ -10,7 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-#include "servicio.h" 
+#include "almacen.h" 
 
 // Constantes para las operaciones
 #define OP_QUIT 1
