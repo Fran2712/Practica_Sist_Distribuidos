@@ -68,6 +68,7 @@ class client :
     _server_socket = None # Para almacenar el socket creado en connect
     _stop_event = threading.Event()
     _user_list = {} # Para almacenar los usuarios conectados
+    _deleted_files = [] # Para almacenar los ficheros borrados
 
 
     # ******************** METHODS *******************
@@ -117,6 +118,7 @@ class client :
             
             if response_code == 0:
                 print("c> REGISTER OK")
+                client._user_connected = user # Guardamos el usuario conectado
             elif response_code == 1:
                 print("c> USERNAME IN USE")
             else:
@@ -234,7 +236,7 @@ class client :
                 client._server_thread.start()
                 client._user_connected = user # Guardamos el usuario conectado
             elif response_code == 1:
-                print("c> CONNECT FAIL , USER DOES NOT EXIST")
+                print("c> CONNECT FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
                 print("c> USER ALREADY CONNECTED")
             else:
@@ -297,9 +299,9 @@ class client :
                 except Exception as e:
                     pass
             elif response_code == 1:
-                print("c> DISCONNECT FAIL , USER DOES NOT EXIST")
+                print("c> DISCONNECT FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
-                print("c> DISCONNECT FAIL , USER NOT CONNECTED")
+                print("c> DISCONNECT FAIL, USER NOT CONNECTED")
             else:
                 print("c> DISCONNECT FAIL")
                 
@@ -358,12 +360,14 @@ class client :
             
             if response_code == 0:
                 print("c> PUBLISH OK")
+                if fileName in client._deleted_files:
+                    client._deleted_files.remove(fileName)
             elif response_code == 1:
-                print("c> PUBLISH FAIL , USER DOES NOT EXIST")
+                print("c> PUBLISH FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
-                print("c> PUBLISH FAIL , USER NOT CONNECTED")
+                print("c> PUBLISH FAIL, USER NOT CONNECTED")
             elif response_code == 3:
-                print("c> PUBLISH FAIL , CONTENT ALREADY PUBLISHED")
+                print("c> PUBLISH FAIL, CONTENT ALREADY PUBLISHED")
             else:
                 print("c> PUBLISH FAIL")
                 
@@ -413,12 +417,13 @@ class client :
             
             if response_code == 0:
                 print("c> DELETE OK")
+                client._deleted_files.append(fileName) # Guardamos el fichero borrado
             elif response_code == 1:
-                print("c> DELETE FAIL , USER DOES NOT EXIST")
+                print("c> DELETE FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
-                print("c> DELETE FAIL , USER NOT CONNECTED")
+                print("c> DELETE FAIL, USER NOT CONNECTED")
             elif response_code == 3:
-                print("c> DELETE FAIL , CONTENT NOT PUBLISHED")
+                print("c> DELETE FAIL, CONTENT NOT PUBLISHED")
             else:
                 print("c> DELETE FAIL")
                 
@@ -480,9 +485,9 @@ class client :
                     print(f"{username} {ip} {port}")
                 
             elif response_code == 1:
-                print("c> LIST_USERS FAIL , USER DOES NOT EXIST")
+                print("c> LIST_USERS FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
-                print("c> LIST_USERS FAIL , USER NOT CONNECTED")
+                print("c> LIST_USERS FAIL, USER NOT CONNECTED")
             else:
                 print("c> LIST_USERS FAIL")
                 
@@ -541,11 +546,11 @@ class client :
                     print(f"    {filename}")
                 
             elif response_code == 1:
-                print("c> LIST_CONTENT FAIL , USER DOES NOT EXIST")
+                print("c> LIST_CONTENT FAIL, USER DOES NOT EXIST")
             elif response_code == 2:
-                print("c> LIST_CONTENT FAIL , USER NOT CONNECTED")
+                print("c> LIST_CONTENT FAIL, USER NOT CONNECTED")
             elif response_code == 3:
-                print("c> LIST_CONTENT FAIL , REMOTE USER DOES NOT EXIST")
+                print("c> LIST_CONTENT FAIL, REMOTE USER DOES NOT EXIST")
             else:
                 print("c> LIST_CONTENT FAIL")
                 
@@ -575,7 +580,7 @@ class client :
             ctlr = True
             while ctlr:
                 msg = sock.recv(4)
-                response_code = msg[0]
+                response_code = int.from_bytes(msg, byteorder='big')
                 ctlr = False
             
             if response_code == 0:
@@ -591,7 +596,7 @@ class client :
                         
                         
             elif response_code == 1:
-                print("c> GET_FILE FAIL , FILE NOT EXIST")
+                print("c> GET_FILE FAIL, FILE NOT EXIST")
             else:
                 print("c> GET_FILE FAIL")
         finally:
@@ -614,6 +619,8 @@ class client :
                         if operation == "GET_FILE":
                             try:
                                 with open(filename, 'rb') as f:
+                                    if  filename in client._deleted_files:
+                                        raise FileNotFoundError
                                     res = 0
                                     conn.sendall(res.to_bytes(4, byteorder='big'))
                                     

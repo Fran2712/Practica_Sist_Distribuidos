@@ -113,6 +113,7 @@ int userExist(char* username){
     }
     strcpy(ruta, CARPETA_USERS);// ./service/users/
     strcat(ruta, username); // ./service/users/username
+
     strcat(ruta, USERS_TXT); // ./service/users/username/address.txt
     FILE* file_ptr;
     file_ptr = fopen(ruta, "r");
@@ -156,7 +157,7 @@ int remove_file_from_list(const char *filename, const char *filelist_path) {
         fclose(file_ptr);
         return 4;
     }
-    int response = 4;
+    int response = 3; // Por defecto, no se encuentra el archivo
 
     char buffer[512];
     while (fgets(buffer, sizeof(buffer), file_ptr)) {
@@ -175,6 +176,7 @@ int remove_file_from_list(const char *filename, const char *filelist_path) {
         }
         
     }
+    
 
     fclose(file_ptr);
     fclose(temp_file);
@@ -396,6 +398,22 @@ int publishFile(char *username, char *filename, char *description){
         fclose(file_ptr);
     } else {
         // archivo existe
+        // Verificar si el archivo ya está en la lista
+        char line[512];
+        while (fgets(line, sizeof(line), file_ptr)) {
+            char *colon_pos = strchr(line, ':');
+            if (colon_pos) {
+            *colon_pos = '\0'; // Terminar la cadena en ':'
+            if (strcmp(line, filename) == 0) {
+                // Archivo ya existe en la lista
+                fclose(file_ptr);
+                free(ruta);
+                pthread_mutex_unlock(&mutex);
+                return 3; // Archivo ya publicado
+            }
+            }
+        }
+        rewind(file_ptr); // Volver al inicio del archivo
         fseek(file_ptr, 0, SEEK_END); // mover al final
         long size = ftell(file_ptr);  // obtener tamaño
         if (size == 0) {
