@@ -14,7 +14,6 @@ peticion_1_svc(char *user_name, char *operacion, char *fichero, char *fecha, int
 {
 	bool_t retval = FALSE;
 	//Nombre_usuario OPERACION 17/12/2014 13:20:35
-	printf("peticion_1_svc\n");
 	*result = 0;
 	if (strcmp(operacion, "PUBLISH") == 0){
 		printf("%s %s %s %s\n", user_name, operacion, fichero, fecha);
