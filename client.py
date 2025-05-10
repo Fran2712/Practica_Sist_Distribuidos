@@ -477,7 +477,7 @@ class client :
                     length_ip = readint(sock) # Recibimos el tamaño de la IP
                     ip = readString(sock,length_ip) # Recibimos la IP
                     client._user_list[username] = (ip, port) # Guardamos el usuario y su IP y puerto
-                    print(f"    {username} {ip} {port}")
+                    print(f"{username} {ip} {port}")
                 
             elif response_code == 1:
                 print("c> LIST_USERS FAIL , USER DOES NOT EXIST")

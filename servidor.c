@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include "almacen.h" 
+#include "servicio.h"
 
 // Constantes para las operaciones
 #define OP_QUIT 1
@@ -25,13 +26,13 @@
 #define OP_GET_FILE 10
 
 // Mutex y condición para sincronización
-pthread_mutex_t peticion_mutex;
-pthread_cond_t peticion_copiada;
+pthread_mutex_t pet_mutex;
+pthread_cond_t pet_copiada;
 int mensaje_copiado = 0;
 
-struct peticion {
+struct pet {
     int operacion_cod;
-    char operacion[256];
+    char operacion[15];
     char username[256];
     char username_a_buscar[256];
     char filename[256];
@@ -151,13 +152,13 @@ int comando_a_codigo(const char *comando) {
 }
 // Función para recibir los campos de la petición
 // Recibe los campos necesarios dependiendo de la operación
-int recibirCampos(int sc, struct peticion *peticion) {
+int recibirCampos(int sc, struct pet *pet) {
     int32_t len_filename;
     int32_t len_username;
     int32_t len_description;
     int32_t port;
     int rtr_func;
-    switch (peticion->operacion_cod) {
+    switch (pet->operacion_cod) {
         case OP_QUIT:
             break;
     
@@ -167,14 +168,14 @@ int recibirCampos(int sc, struct peticion *peticion) {
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             // Recibe el puerto donde el cliente escucha
             recibirInt32(sc,  &port);
-            peticion->puerto = (int) port;
+            pet->puerto = (int) port;
             break;
         case OP_UNREGISTER:
         case OP_REGISTER:
@@ -183,11 +184,11 @@ int recibirCampos(int sc, struct peticion *peticion) {
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             
             break;
     
@@ -195,49 +196,49 @@ int recibirCampos(int sc, struct peticion *peticion) {
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             // Recibe la longitud del char* que indica el filename
             rtr_func = recibirInt32(sc, &len_filename);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el filename
-            recibirCadena(sc, len_filename, peticion->filename);
+            recibirCadena(sc, len_filename, pet->filename);
             // Recibe la longitud del char* que indica la description
             rtr_func = recibirInt32(sc, &len_description);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica la description
-            recibirCadena(sc, len_description, peticion->description);
+            recibirCadena(sc, len_description, pet->description);
             break;
     
         case OP_DELETE:
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
 
             rtr_func = recibirInt32(sc, &len_filename);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el filename
-            recibirCadena(sc, len_filename, peticion->filename);
+            recibirCadena(sc, len_filename, pet->filename);
             // lógica de borrado
             break;
     
@@ -245,11 +246,11 @@ int recibirCampos(int sc, struct peticion *peticion) {
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             break;
     
         case OP_LIST_CONTENT:
@@ -257,31 +258,31 @@ int recibirCampos(int sc, struct peticion *peticion) {
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             // Recibe el nombre de usuario a buscar
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username_a_buscar);
+            recibirCadena(sc, len_username, pet->username_a_buscar);
             break;
     
         case OP_DISCONNECT:
             rtr_func = recibirInt32(sc, &len_username);
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
-                free(peticion);
+                free(pet);
                 pthread_exit((void *)(intptr_t)1); // TODO revisar valor
             }
             // Recibe la cadena que indica el username
-            recibirCadena(sc, len_username, peticion->username);
+            recibirCadena(sc, len_username, pet->username);
             break;
     
         case OP_GET_FILE:
@@ -298,7 +299,7 @@ int recibirCampos(int sc, struct peticion *peticion) {
 }
 
 // Función para procesar una petición
-void tratarPeticion(int operacion, struct peticion *peticion) {
+void tratarpet(int operacion, struct pet *pet) {
     int as;
     switch (operacion) {
         case OP_QUIT:
@@ -307,30 +308,30 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             break;
     
         case OP_REGISTER:
-            as = registerClient(peticion->username);
-            peticion->response = as;
+            as = registerClient(pet->username);
+            pet->response = as;
             break;
     
         case OP_UNREGISTER:
-            as = unregisterClient(peticion->username);
-            peticion->response = as;
+            as = unregisterClient(pet->username);
+            pet->response = as;
             break;
     
         case OP_CONNECT:
-            as = connectClient(peticion->username, peticion->puerto, peticion->ip);
-            peticion->response = as;
+            as = connectClient(pet->username, pet->puerto, pet->ip);
+            pet->response = as;
             // lógica de conexión
             break;
     
         case OP_PUBLISH:
-            as = publishFile(peticion->username, peticion->filename, peticion->description);
-            peticion->response = as;
+            as = publishFile(pet->username, pet->filename, pet->description);
+            pet->response = as;
             // lógica de publicación
             break;
     
         case OP_DELETE:
-            as = deleteFile(peticion->username, peticion->filename);
-            peticion->response = as;
+            as = deleteFile(pet->username, pet->filename);
+            pet->response = as;
             // lógica de borrado
             break;
     
@@ -338,22 +339,22 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
             free(clientes);
             num_clientes = 0;
             
-            as = listUsers(peticion->username, &clientes, &num_clientes);
-            peticion->response = as;
+            as = listUsers(pet->username, &clientes, &num_clientes);
+            pet->response = as;
             // lógica para listar usuarios
             break;
     
         case OP_LIST_CONTENT:
             free(filelist);
             num_files = 0;
-            as = listContent(peticion->username, peticion->username_a_buscar, &filelist, &num_files);
-            peticion->response = as;
+            as = listContent(pet->username, pet->username_a_buscar, &filelist, &num_files);
+            pet->response = as;
             // lógica para listar publicaciones
             break;
     
         case OP_DISCONNECT:
-            as = disconnectClient(peticion->username);
-            peticion->response = as;
+            as = disconnectClient(pet->username);
+            pet->response = as;
             // lógica para desconexión
             break;
     
@@ -372,34 +373,34 @@ void tratarPeticion(int operacion, struct peticion *peticion) {
 
 
 // Función ejecutada por cada hilo para tratar una petición
-void *hilo_tratarPeticion(void *arg) {
+void *hilo_tratarpet(void *arg) {
     int resp;
-    struct peticion *peticion = malloc(sizeof(struct peticion));
+    struct pet *pet = malloc(sizeof(struct pet));
 
-    pthread_mutex_lock(&peticion_mutex);
+    pthread_mutex_lock(&pet_mutex);
     struct hilo_args *args = (struct hilo_args *)arg;
     int sc = args->sc;
     mensaje_copiado = 1;
     char *ip = inet_ntoa(args->client_addr.sin_addr);
-    pthread_cond_signal(&peticion_copiada);
-    pthread_mutex_unlock(&peticion_mutex);
+    pthread_cond_signal(&pet_copiada);
+    pthread_mutex_unlock(&pet_mutex);
 
-    strncpy(peticion->ip, ip, sizeof(peticion->ip) - 1);
-    peticion->ip[sizeof(peticion->ip) - 1] = '\0';  // Asegura terminación nula
+    strncpy(pet->ip, ip, sizeof(pet->ip) - 1);
+    pet->ip[sizeof(pet->ip) - 1] = '\0';  // Asegura terminación nula
 
     // Recibe la longitud del char* que indica la operación
     int32_t len_operacion;
     int rtr_func = recibirInt32(sc, &len_operacion);
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir la longitud de la operación\n");
-        free(peticion);
+        free(pet);
         pthread_exit((void *)(intptr_t)1); // TODO revisar valor
     }
     // Recibe la cadena que indica la operación
-    recibirCadena(sc, len_operacion, peticion->operacion);
+    recibirCadena(sc, len_operacion, pet->operacion);
     // Transforma la cadena a un código de operación
-    peticion->operacion_cod = comando_a_codigo(peticion->operacion);
-    if (peticion->operacion_cod == -1) {
+    pet->operacion_cod = comando_a_codigo(pet->operacion);
+    if (pet->operacion_cod == -1) {
         //fprintf(stderr, "Error: comando no válido\n");
         resp = -1; // TODO revisar valor
     }
@@ -408,32 +409,32 @@ void *hilo_tratarPeticion(void *arg) {
     rtr_func = recibirInt32(sc, &len_datetime);
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir la longitud de la datetime\n");
-        free(peticion);
+        free(pet);
         pthread_exit((void *)(intptr_t)1); // TODO revisar valor
     }
     if (len_datetime == 415) {
         // ERROR DEL SERVICIO WEB
-        free(peticion);
+        free(pet);
         pthread_exit((void *)(intptr_t)1); // TODO revisar valor
     }
     // Recibe la cadena que indica la datetime
     char datetime[len_datetime + 1]; // +1 para el terminador nulo
     recibirCadena(sc, len_datetime, datetime);
     // Recibe los campos necesarios dependiendo de la operacion
-    rtr_func = recibirCampos(sc, peticion);
+    rtr_func = recibirCampos(sc, pet);
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir los campos de la operación\n");
-        free(peticion);
+        free(pet);
         pthread_exit((void *)(intptr_t)1); // TODO revisar valor
     }
     // Realiza la operacion correspondiente a cada operacion
-    tratarPeticion(peticion->operacion_cod, peticion);
+    tratarpet(pet->operacion_cod, pet);
     // ENVIA RESPONSE
-    char response = (char) peticion->response;
+    char response = (char) pet->response;
     enviarCadena(sc, 1, &response);
     // Enviar los campos necesarios dependiendo de la operacion
-    if (peticion->response == 0) {
-        if (peticion->operacion_cod == OP_LIST_USERS) {
+    if (pet->response == 0) {
+        if (pet->operacion_cod == OP_LIST_USERS) {
             // Enviar lista de usuarios
             enviarInt32(sc, &num_clientes);
             for (int i = 0; i < num_clientes; i++) {
@@ -450,7 +451,7 @@ void *hilo_tratarPeticion(void *arg) {
                 enviarInt32(sc, &temp);
                 enviarCadena(sc, strlen(clientes[i].ip), clientes[i].ip);
             }
-        }else if (peticion->operacion_cod == OP_LIST_CONTENT) {
+        }else if (pet->operacion_cod == OP_LIST_CONTENT) {
             // Enviar lista de archivos
             enviarInt32(sc, &num_files);
             for (int i = 0; i < num_files; i++) {
@@ -465,8 +466,25 @@ void *hilo_tratarPeticion(void *arg) {
     if (close(sc) == -1) {
         perror("Error al cerrar el socket");
     }
-    printf("s> OPERATION %s FROM %s %s\n", peticion->operacion, peticion->username, datetime);
-    free(peticion);
+    printf("s> OPERATION %s FROM %s %s\n", pet->operacion, pet->username, datetime);
+
+    char *ip_t = getenv("LOG_RPC_IP");
+    if (ip_t == NULL) {
+        //printf("Variable  LOG RPC IP no definida\n");
+        free(pet);
+        pthread_exit((void *)(intptr_t)resp);
+    }
+    CLIENT *clnt;
+    clnt = clnt_create(ip_t, SERVICIORPC, SERVICIORPCVER, "tcp");
+    enum clnt_stat retval = peticion_1(pet->username, pet->operacion, pet->filename, datetime, &resp, clnt);
+    if (retval != RPC_SUCCESS) {
+        clnt_perror(clnt, "peticion_1 call failed");
+        free(pet);
+        pthread_exit((void *)(intptr_t)resp);
+    }
+    clnt_destroy(clnt);
+
+    free(pet);
     pthread_exit((void *)(intptr_t)resp);
 }
 
@@ -510,13 +528,13 @@ int main(int argc, char *argv[]) {
     // Inicializar mutex y atributos de hilos
     pthread_attr_t attr;
     pthread_t thid;
-    pthread_mutex_init(&peticion_mutex, NULL);
-    pthread_cond_init(&peticion_copiada, NULL);
+    pthread_mutex_init(&pet_mutex, NULL);
+    pthread_cond_init(&pet_copiada, NULL);
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 
     while (1) {
-        // Bucle infinito para recibir peticiones   
+        // Bucle infinito para recibir petes   
         struct sockaddr_in client_addr;
         socklen_t size = sizeof(client_addr);
         
@@ -533,13 +551,13 @@ int main(int argc, char *argv[]) {
         args.sc = sc;
 
         // Crear un hilo para tratar la petición
-        if (pthread_create(&thid, &attr, hilo_tratarPeticion, &args) == 0) {
-            pthread_mutex_lock(&peticion_mutex);
+        if (pthread_create(&thid, &attr, hilo_tratarpet, &args) == 0) {
+            pthread_mutex_lock(&pet_mutex);
             while (mensaje_copiado == 0) {
-                pthread_cond_wait(&peticion_copiada, &peticion_mutex);
+                pthread_cond_wait(&pet_copiada, &pet_mutex);
             }
             mensaje_copiado = 0;
-            pthread_mutex_unlock(&peticion_mutex);
+            pthread_mutex_unlock(&pet_mutex);
         } else {
             perror("Error al crear el hilo");
             return -2;

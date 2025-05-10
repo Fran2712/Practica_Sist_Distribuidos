@@ -5,15 +5,30 @@
  */
 
 #include "servicio.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 bool_t
 peticion_1_svc(char *user_name, char *operacion, char *fichero, char *fecha, int *result,  struct svc_req *rqstp)
 {
-	bool_t retval;
-
-	/*
-	 * insert server code here
-	 */
+	bool_t retval = FALSE;
+	//Nombre_usuario OPERACION 17/12/2014 13:20:35
+	printf("peticion_1_svc\n");
+	*result = 0;
+	if (strcmp(operacion, "PUBLISH") == 0){
+		printf("%s %s %s %s\n", user_name, operacion, fichero, fecha);
+		retval = TRUE;
+		*result = 1;
+	} else if (strcmp(operacion, "DELETE") == 0){
+		printf("%s %s %s %s\n", user_name, operacion, fichero, fecha);
+		retval = TRUE;
+		*result = 1;
+	} else{
+		printf("%s %s %s\n", user_name, operacion, fecha);
+		retval = TRUE;
+		*result = 1;
+	}
 
 	return retval;
 }
