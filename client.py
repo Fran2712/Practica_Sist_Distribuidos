@@ -1,4 +1,3 @@
-# python3 client.py -s 0.0.0.0 -p 8082
 from enum import Enum
 import socket
 import threading
@@ -187,7 +186,7 @@ class client :
     def  connect(user) :
         # Crea el socket en un puerto libre
         client._server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        client._server_socket.bind(('', 0))  # Puerto 0 => el sistema escoge un puerto libre ??
+        client._server_socket.bind(('', 0))  # Puerto 0 => el sistema escoge un puerto libre
         
         # Recogemos ip y puerto del socket
         ip, puerto = client._server_socket.getsockname()

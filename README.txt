@@ -1,8 +1,9 @@
-Para ejecutar el codigo.
+Para ejecutar el codigo:
 
 1. terminal1 - Servidor: 
     Crear una nueva variable de entorno: LOG_RPC_IP -> export LOG_RPC_IP=0.0.0.0
     Ejecutar el Servidor -> ./servidor 8082
+
 2. terminal2 - Cliente:
     Ejecutar el cliente -> python3 ./client.py -s 0.0.0.0 -p 8082
 
@@ -12,6 +13,7 @@ Para ejecutar el codigo.
 4. terminal4 - Servidor RPC:
     Ejecutar el servidor RCP -> ./servicio_server
 
-5. Se podria crear otra terminal para que haga de otro cliete (repetir 2.)
+5. Se podria crear tantas terminales como se desee para que hagan la función de otro cliete (repetir 2.)
+
 6. Empezar a escribir por la terminal del cliente
 

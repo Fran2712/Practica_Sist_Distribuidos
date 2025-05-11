@@ -1,4 +1,3 @@
-// ./servidor 8082
 #include <stdio.h>
 #include <stddef.h>
 #include <pthread.h>
@@ -169,7 +168,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -185,7 +184,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -197,7 +196,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -206,7 +205,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el filename
             recibirCadena(sc, len_filename, pet->filename);
@@ -215,7 +214,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica la description
             recibirCadena(sc, len_description, pet->description);
@@ -226,7 +225,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -235,7 +234,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el filename
             recibirCadena(sc, len_filename, pet->filename);
@@ -247,7 +246,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -259,7 +258,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -268,7 +267,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username_a_buscar);
@@ -279,7 +278,7 @@ int recibirCampos(int sc, struct pet *pet) {
             if (rtr_func < 0) {
                 //fprintf(stderr, "Error al recibir la longitud del username\n");
                 free(pet);
-                pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+                pthread_exit((void *)(intptr_t)1);
             }
             // Recibe la cadena que indica el username
             recibirCadena(sc, len_username, pet->username);
@@ -302,9 +301,7 @@ int recibirCampos(int sc, struct pet *pet) {
 void tratarpet(int operacion, struct pet *pet) {
     int as;
     switch (operacion) {
-        case OP_QUIT:
-            
-            
+        case OP_QUIT:            
             break;
     
         case OP_REGISTER:
@@ -394,7 +391,7 @@ void *hilo_tratarpet(void *arg) {
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir la longitud de la operación\n");
         free(pet);
-        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+        pthread_exit((void *)(intptr_t)1);
     }
     // Recibe la cadena que indica la operación
     recibirCadena(sc, len_operacion, pet->operacion);
@@ -402,7 +399,7 @@ void *hilo_tratarpet(void *arg) {
     pet->operacion_cod = comando_a_codigo(pet->operacion);
     if (pet->operacion_cod == -1) {
         //fprintf(stderr, "Error: comando no válido\n");
-        resp = -1; // TODO revisar valor
+        resp = -1;
     }
     // Recibe la datetime de la operacion.
     int32_t len_datetime;
@@ -410,12 +407,12 @@ void *hilo_tratarpet(void *arg) {
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir la longitud de la datetime\n");
         free(pet);
-        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+        pthread_exit((void *)(intptr_t)1);
     }
     if (len_datetime == 415) {
         // ERROR DEL SERVICIO WEB
         free(pet);
-        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+        pthread_exit((void *)(intptr_t)1);
     }
     // Recibe la cadena que indica la datetime
     char datetime[len_datetime + 1]; // +1 para el terminador nulo
@@ -425,7 +422,7 @@ void *hilo_tratarpet(void *arg) {
     if (rtr_func < 0) {
         //fprintf(stderr, "Error al recibir los campos de la operación\n");
         free(pet);
-        pthread_exit((void *)(intptr_t)1); // TODO revisar valor
+        pthread_exit((void *)(intptr_t)1);
     }
     // Realiza la operacion correspondiente a cada operacion
     tratarpet(pet->operacion_cod, pet);

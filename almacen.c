@@ -147,13 +147,13 @@ int userExist(char* username){
 int remove_file_from_list(const char *filename, const char *filelist_path) {
     FILE *file_ptr = fopen(filelist_path, "r");
     if (!file_ptr) {
-        perror("Error al abrir el archivo original");
+        //perror("Error al abrir el archivo original");
         return 4;
     }
 
     FILE *temp_file = fopen("temp_filelist.txt", "w");
     if (!temp_file) {
-        perror("Error al abrir el archivo temporal");
+        //perror("Error al abrir el archivo temporal");
         fclose(file_ptr);
         return 4;
     }
@@ -188,7 +188,7 @@ int remove_file_from_list(const char *filename, const char *filelist_path) {
 }
 
 
-// IMPLEMENTACIONES DE LAS FUNCIONES DE SERVICIO.h
+// IMPLEMENTACIONES DE LAS FUNCIONES DE servicio.h
 
 int registerClient(char *username){
     pthread_mutex_lock(&mutex); 
@@ -438,7 +438,7 @@ int publishFile(char *username, char *filename, char *description){
 
     free(ruta);
     pthread_mutex_unlock(&mutex);
-    return 0; // TODO: REVISAR RETUNRS
+    return 0;
 }
 
 
@@ -468,13 +468,13 @@ int deleteFile(char *username, char *filename){
         // archivo no existe 
         free(ruta);
         pthread_mutex_unlock(&mutex);
-        return 3; // ??
+        return 3;
     }
     fclose(file_ptr);
     res_existe= remove_file_from_list(filename,ruta);
     
     pthread_mutex_unlock(&mutex);    
-    return res_existe; // TODO: REVISAR RETUNRS
+    return res_existe;
 }
 
 int listUsers(char* username, struct client_info **clientes, int *num_clientes){
@@ -599,7 +599,7 @@ int listContent(char *username, char* username_a_buscar, char***filelist, int *n
         // archivo no existe 
         free(ruta);
         pthread_mutex_unlock(&mutex);
-        return 3; // ??
+        return 3;
     }
 
     // Contar el número de líneas en el archivo
@@ -646,5 +646,5 @@ int listContent(char *username, char* username_a_buscar, char***filelist, int *n
     fclose(file_ptr);
     free(ruta);
     pthread_mutex_unlock(&mutex);
-    return 0; // TODO: REVISAR RETUNRS
+    return 0;
 }
